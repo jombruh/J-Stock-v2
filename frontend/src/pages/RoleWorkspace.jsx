@@ -736,6 +736,7 @@ export default function RoleWorkspace({
               setOrders={setOrders}
               customers={customers}
               setCustomers={setCustomers}
+              purchaseOrders={purchaseOrders}
               embedded={true}
               canManageAll={isAdmin}
               addLog={addLog}
@@ -947,6 +948,7 @@ export default function RoleWorkspace({
               setOrders={setOrders}
               customers={customers}
               setCustomers={setCustomers}
+              purchaseOrders={purchaseOrders}
               embedded={true}
               canManageAll={isAdmin}
               addLog={addLog}

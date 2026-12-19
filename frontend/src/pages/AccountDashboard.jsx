@@ -6,6 +6,7 @@ import {
   exportComprehensiveExcelReport,
 } from '../utils/excelReport';
 import DocumentTemplate from '../components/DocumentTemplate';
+import MonthlyStockSummaryPanel from '../components/MonthlyStockSummaryPanel';
 
 export default function AccountDashboard({
   user,
@@ -15,6 +16,7 @@ export default function AccountDashboard({
   setOrders: setSharedOrders,
   customers: sharedCustomers,
   setCustomers: setSharedCustomers,
+  purchaseOrders = [],
   embedded = false,
   canManageAll = false,
   addLog,
@@ -512,6 +514,13 @@ export default function AccountDashboard({
         {/* แท็บ 3: รายงานสต็อกสินค้าและสรุปยอดขายเทียบ เดือนต่อเดือน / เดือนต่อปี / ปีต่อปี */}
         {activeTab === 'report' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <MonthlyStockSummaryPanel
+              products={products}
+              orders={orders}
+              purchaseOrders={purchaseOrders}
+              addLog={addLog}
+            />
+
             <section style={styles.panel}>
               <div style={styles.topBarInline}>
                 <div>

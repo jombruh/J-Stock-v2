@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { initialProducts, initialCategories } from '../data/mockData';
 import ProductCategoryManager from '../components/ProductCategoryManager';
+import MonthlyStockSummaryPanel from '../components/MonthlyStockSummaryPanel';
 import { api } from '../api/client';
 import {
   computeSalesComparisons,
@@ -264,6 +265,14 @@ export default function OwnerDashboard({
             </span>
           </div>
         </section>
+
+        {/* สรุปยอดขายประจำเดือน + แจ้งเตือนสินค้าใกล้หมด + ตาราง 5 คอลัมน์ */}
+        <MonthlyStockSummaryPanel
+          products={products}
+          orders={orders}
+          purchaseOrders={purchaseOrders}
+          addLog={addLog}
+        />
 
         {/* แถว 2: สรุปเทียบเดือนต่อเดือน (จากฐานข้อมูลจริง) & Top Sellers */}
         <section style={styles.twoCol}>

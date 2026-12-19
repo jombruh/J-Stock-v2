@@ -65,6 +65,15 @@ copy .env.example .env      # ค่าเริ่มต้น VITE_API_TARGET=
 npm run dev
 ```
 
+### 4. รันทั้งหมดด้วย Docker Compose (แทน XAMPP)
+```bash
+docker compose up --build
+```
+- **Frontend (Vite):** `http://localhost:5173` (`--host 0.0.0.0`, proxy `/api/*` → `http://backend:8000`)
+- **Backend (FastAPI):** `http://127.0.0.1:8000/docs` (เชื่อม `DB_HOST=db:3306`, fallback `127.0.0.1` เมื่อรันนอก Docker)
+- **Database (MariaDB):** `jstock_db` (mount `database/jstock_db.sql` → `/docker-entrypoint-initdb.d/init.sql`, พอร์ต host `3307` กันชน XAMPP `3306`)
+- ปิดระบบและล้าง volume: `docker compose down -v` *(หากเปิด `npm run dev` / `uvicorn` บนเครื่องอยู่ ให้หยุดก่อน)*
+
 ## โหมดทำงาน
 - **โหมดเชื่อมต่อจริง:** เรียก `/api/*` ผ่าน proxy ของ Vite ไปยัง FastAPI และ MySQL/MariaDB (`jstock_db`)
 - **โหมดออฟไลน์/ทดสอบ:** หากยังไม่ได้เปิด Backend ระบบจะ fallback ใช้ข้อมูลชุดเดียวกันจาก `frontend/src/data/mockData.js` อัตโนมัติ (กรอก `admin`, `sales`, `account` หรือ `warehouse` — รหัสผ่าน **`1234`** ระบบแยกสิทธิ์ให้อัตโนมัติ)
