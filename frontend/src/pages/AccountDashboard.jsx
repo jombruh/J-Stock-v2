@@ -373,6 +373,7 @@ export default function AccountDashboard({
                     status={isInvoice ? (amountVal === 0 ? 'ชำระครบแล้ว' : 'รอชำระเงิน') : 'รับชำระแล้ว'}
                     customer={{
                       name: receiptData.customer,
+                      address: matchedCust?.address,
                       taxId: matchedCust?.taxId,
                       phone: matchedCust?.phone,
                       vatType,

@@ -76,7 +76,7 @@ export default function RoleWorkspace({
       try {
         const res = await api.createPurchaseOrder({
           productId: req.productId,
-          supplier: 'บจก. กะทู้ ซัพพลาย แอนด์ แพ็คเกจจิ้ง',
+          supplier: 'บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป',
           orderedQty: req.shortageQty,
         });
         await refreshFromDb?.();
@@ -93,7 +93,7 @@ export default function RoleWorkspace({
     const poNum = purchaseOrders.length + 201;
     const newPo = {
       poId: `PO-2026-${String(poNum).padStart(3, '0')}`,
-      supplier: 'บจก. กะทู้ ซัพพลาย แอนด์ แพ็คเกจจิ้ง',
+      supplier: 'บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป',
       productId: req.productId,
       productName: req.productName,
       orderedQty: req.shortageQty,

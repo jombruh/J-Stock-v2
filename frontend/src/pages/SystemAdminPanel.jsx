@@ -58,7 +58,7 @@ export default function SystemAdminPanel({
 
   // PO form state
   const [poProductId, setPoProductId] = useState(products[0]?.id || '');
-  const [poSupplier, setPoSupplier] = useState('บจก. กะทู้ ซัพพลาย แอนด์ แพ็คเกจจิ้ง');
+  const [poSupplier, setPoSupplier] = useState('บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป');
   const [poQty, setPoQty] = useState(50);
 
   // User form state
@@ -379,7 +379,7 @@ export default function SystemAdminPanel({
       try {
         const res = await api.createPurchaseOrder({
           productId: req.productId,
-          supplier: 'บจก. กะทู้ ซัพพลาย แอนด์ แพ็คเกจจิ้ง',
+          supplier: 'บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป',
           orderedQty: req.shortageQty,
         });
         await onRefreshDb?.();
@@ -395,7 +395,7 @@ export default function SystemAdminPanel({
     const poNum = purchaseOrders.length + 201;
     const newPo = {
       poId: `PO-2026-${String(poNum).padStart(3, '0')}`,
-      supplier: 'บจก. กะทู้ ซัพพลาย แอนด์ แพ็คเกจจิ้ง',
+      supplier: 'บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป',
       productId: req.productId,
       productName: req.productName,
       orderedQty: req.shortageQty,

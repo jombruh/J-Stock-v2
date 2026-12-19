@@ -53,7 +53,7 @@ export default function WarehouseReceiving({
 
   // State สำหรับสร้าง PO ใหม่
   const [newPoProductId, setNewPoProductId] = useState(products[0]?.id || '');
-  const [newPoSupplier, setNewPoSupplier] = useState('บจก. กะทู้ ซัพพลาย แอนด์ แพ็คเกจจิ้ง');
+  const [newPoSupplier, setNewPoSupplier] = useState('บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป');
   const [newPoQty, setNewPoQty] = useState(50);
 
   // สร้าง PO ใหม่
@@ -134,7 +134,7 @@ export default function WarehouseReceiving({
       try {
         const res = await api.createPurchaseOrder({
           productId: req.productId,
-          supplier: 'บจก. กะทู้ ซัพพลาย แอนด์ แพ็คเกจจิ้ง',
+          supplier: 'บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป',
           orderedQty: req.shortageQty,
         });
         await onRefreshDb?.();
@@ -153,7 +153,7 @@ export default function WarehouseReceiving({
     const poNum = poList.length + 201;
     const newPo = {
       poId: `PO-2026-${String(poNum).padStart(3, '0')}`,
-      supplier: 'บจก. กะทู้ ซัพพลาย แอนด์ แพ็คเกจจิ้ง',
+      supplier: 'บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป',
       productId: req.productId,
       productName: req.productName,
       orderedQty: req.shortageQty,
@@ -326,6 +326,7 @@ export default function WarehouseReceiving({
                     status={deliveryPreview.deliveryStatus}
                     customer={{
                       name: deliveryPreview.customer,
+                      address: matchedOrder?.customer?.address || '',
                       vatType: matchedOrder?.vatType || '',
                       phone: matchedOrder?.customer?.phone || '-',
                       taxId: matchedOrder?.customer?.taxId || '-',

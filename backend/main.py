@@ -172,7 +172,7 @@ def bootstrap():
                 product_map[r["id"]] = item
 
             # Customers
-            cur.execute("SELECT id, name, vat_type, tax_id, phone FROM customers ORDER BY id ASC")
+            cur.execute("SELECT id, name, vat_type, tax_id, phone, address FROM customers ORDER BY id ASC")
             customer_map: dict[str, dict[str, Any]] = {}
             customers: list[dict[str, Any]] = []
             for r in cur.fetchall():
@@ -182,6 +182,7 @@ def bootstrap():
                     "vatType": r["vat_type"],
                     "taxId": r["tax_id"] or "",
                     "phone": r["phone"] or "-",
+                    "address": r["address"] or "",
                 }
                 customers.append(item)
                 customer_map[r["id"]] = item
@@ -209,7 +210,7 @@ def bootstrap():
             for r in cur.fetchall():
                 cust_obj = customer_map.get(
                     r["customer_id"],
-                    {"id": r["customer_id"], "name": "-", "vatType": "No VAT", "taxId": "", "phone": "-"},
+                    {"id": r["customer_id"], "name": "-", "vatType": "No VAT", "taxId": "", "phone": "-", "address": ""},
                 )
                 prod_obj = product_map.get(
                     r["product_id"],
@@ -421,7 +422,7 @@ def create_product(payload: schemas.ProductCreate):
     with db.get_conn() as conn:
         with conn.cursor() as cur:
             cat_id = _ensure_category_id(cur, payload.category)
-            new_id = _next_prefixed_id(cur, "products", "id", "P", width=3)
+            new_id = _next_prefixed_id(cur, "products", "id", "JST-", width=3)
             unit = (payload.unit or config.DEFAULT_UNIT).strip() or config.DEFAULT_UNIT
             cur.execute(
                 """
@@ -551,8 +552,8 @@ def create_customer(payload: schemas.CustomerCreate):
             new_id = _next_prefixed_id(cur, "customers", "id", "C", width=3)
             cur.execute(
                 """
-                INSERT INTO customers (id, name, vat_type, tax_id, phone)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO customers (id, name, vat_type, tax_id, phone, address)
+                VALUES (%s, %s, %s, %s, %s, %s)
                 """,
                 (
                     new_id,
@@ -560,6 +561,7 @@ def create_customer(payload: schemas.CustomerCreate):
                     payload.vatType,
                     payload.taxId.strip(),
                     payload.phone.strip() or "-",
+                    payload.address.strip(),
                 ),
             )
     return {
@@ -568,6 +570,7 @@ def create_customer(payload: schemas.CustomerCreate):
         "vatType": payload.vatType,
         "taxId": payload.taxId.strip(),
         "phone": payload.phone.strip() or "-",
+        "address": payload.address.strip(),
     }
 
 
@@ -575,15 +578,16 @@ def create_customer(payload: schemas.CustomerCreate):
 def update_customer(customer_id: str, payload: schemas.CustomerUpdate):
     with db.get_conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id, tax_id FROM customers WHERE id = %s", (customer_id,))
+            cur.execute("SELECT id, tax_id, address FROM customers WHERE id = %s", (customer_id,))
             existing = cur.fetchone()
             if not existing:
                 raise HTTPException(status_code=404, detail=f"ไม่พบลูกค้า {customer_id}")
             tax_id = existing["tax_id"] if payload.taxId is None else payload.taxId.strip()
+            address = existing["address"] if payload.address is None else payload.address.strip()
             cur.execute(
                 """
                 UPDATE customers
-                SET name = %s, vat_type = %s, tax_id = %s, phone = %s
+                SET name = %s, vat_type = %s, tax_id = %s, phone = %s, address = %s
                 WHERE id = %s
                 """,
                 (
@@ -591,6 +595,7 @@ def update_customer(customer_id: str, payload: schemas.CustomerUpdate):
                     payload.vatType,
                     tax_id,
                     payload.phone.strip() or "-",
+                    address,
                     customer_id,
                 ),
             )
@@ -600,6 +605,7 @@ def update_customer(customer_id: str, payload: schemas.CustomerUpdate):
         "vatType": payload.vatType,
         "taxId": tax_id,
         "phone": payload.phone.strip() or "-",
+        "address": address,
     }
 
 

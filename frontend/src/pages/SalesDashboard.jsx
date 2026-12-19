@@ -667,6 +667,7 @@ export default function SalesDashboard({
                   status={statusText}
                   customer={{
                     name: docPreview.customer?.name,
+                    address: docPreview.customer?.address,
                     taxId: docPreview.customer?.taxId,
                     phone: docPreview.customer?.phone,
                     vatType,

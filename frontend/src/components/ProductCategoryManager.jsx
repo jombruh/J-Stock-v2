@@ -123,14 +123,15 @@ export default function ProductCategoryManager({
     }
 
     const nextNumber = products.reduce((maxNum, item) => {
-      const match = /^P(\d+)$/.exec(item.id);
+      const match = /^JST-(\d+)$/.exec(item.id);
       return match ? Math.max(maxNum, Number(match[1])) : maxNum;
-    }, products.length) + 1;
+    }, 100) + 1;
 
     const newItem = {
-      id: `P${String(nextNumber).padStart(3, '0')}`,
+      id: `JST-${String(nextNumber).padStart(3, '0')}`,
       name: trimmedName,
       category: targetCategory,
+      unit: 'แพ็ค',
       stock: stockVal,
       exported: 0,
       price: priceVal,
@@ -196,7 +197,7 @@ export default function ProductCategoryManager({
         </strong>
         <input
           type="text"
-          placeholder="ชื่อสินค้า (เช่น กระดาษเช็ดหน้าสำหรับห้องพัก)..."
+          placeholder="ชื่อสินค้า (เช่น แฟ้มเอกสาร A4)..."
           value={newProductName}
           onChange={(e) => setNewProductName(e.target.value)}
           style={{ ...styles.input, flex: 1.5, minWidth: '200px' }}

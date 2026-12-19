@@ -44,6 +44,7 @@ class CustomerCreate(BaseModel):
     vatType: VatType = "Exclude 7%"
     taxId: str = ""
     phone: str = "-"
+    address: str = ""
 
 
 class CustomerUpdate(BaseModel):
@@ -51,6 +52,7 @@ class CustomerUpdate(BaseModel):
     vatType: VatType = "Exclude 7%"
     taxId: Optional[str] = None
     phone: str = "-"
+    address: Optional[str] = None
 
 
 class QuotationCreate(BaseModel):
