@@ -1,0 +1,1074 @@
+:root {
+  --jstock-primary: #6d28d9;
+  --jstock-primary-hover: #5b21b6;
+  --jstock-soft-bg: #f5f3ff;
+  --jstock-bg: #faf8ff;
+  --jstock-surface: #ffffff;
+  --jstock-border: #ddd6fe;
+  --jstock-line: #ece7fb;
+  --jstock-text: #1e1b4b;
+  --jstock-muted: #6b6894;
+  --jstock-grad: linear-gradient(135deg, #6d28d9, #8b5cf6);
+  --jstock-shadow: 0 1px 2px rgba(76, 29, 149, 0.04), 0 10px 28px -14px rgba(76, 29, 149, 0.14);
+  --jstock-sans: 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--jstock-bg);
+  color: var(--jstock-text);
+  font-family: var(--jstock-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root { width: 100%; min-height: 100vh; }
+
+button, input, select { font-family: inherit; }
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+}
+
+button:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
+
+/* ---------- top bar buttons ---------- */
+.jstock-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #4b4876;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+.jstock-top-btn:hover { background-color: var(--jstock-soft-bg); color: var(--jstock-primary-hover); }
+
+/* ---------- sidebar: grouped, soft active pill with accent bar ---------- */
+.jstock-sidebar-group {
+  padding: 8px 22px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #a09cc4;
+}
+
+.jstock-sidebar-btn {
+  position: relative;
+  width: calc(100% - 20px);
+  margin: 1px 10px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #4b4876;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.jstock-sidebar-btn:hover { background-color: #faf8ff; color: var(--jstock-text); }
+.jstock-sidebar-btn.active {
+  background: linear-gradient(90deg, #f1ebff, #f8f5ff);
+  color: var(--jstock-primary-hover);
+  font-weight: 700;
+}
+.jstock-sidebar-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--jstock-grad);
+}
+
+/* ---------- hub feature rows (horizontal) ---------- */
+.jstock-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  background-color: #ffffff;
+  border: 1px solid var(--jstock-line);
+  border-radius: 16px;
+  padding: 16px;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(76, 29, 149, 0.04);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.jstock-card:hover {
+  transform: translateY(-2px);
+  border-color: #c4b5fd;
+  box-shadow: 0 14px 28px -16px rgba(109, 40, 217, 0.35);
+}
+.jstock-card:active { transform: translateY(0); }
+
+/* ---------- status chips ---------- */
+.jstock-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  background: #ffffff;
+  border: 1px solid var(--jstock-line);
+  color: var(--jstock-muted);
+}
+.jstock-status-chip strong {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #ffffff;
+  background: #16a34a;
+}
+.jstock-status-chip.warn strong { background: #f59e0b; }
+.jstock-status-chip.danger strong { background: #dc2626; }
+.jstock-status-chip.ok strong { background: #a78bfa; }
+
+/* ---------- small pill button ---------- */
+.jstock-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #ffffff;
+  color: var(--jstock-primary-hover);
+  border: 1px solid var(--jstock-border);
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.jstock-pill-btn:hover { background-color: var(--jstock-soft-bg); }
+
+/* ---------- tabs: one segmented tray instead of stacked bordered bar ---------- */
+.jstock-tab-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  background-color: #f3effd;
+  border: none;
+  border-radius: 14px;
+  padding: 4px;
+  margin-bottom: 18px;
+  box-shadow: none;
+  max-width: 100%;
+}
+.jstock-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background-color: transparent;
+  color: #6b6894;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.jstock-tab-btn:hover { color: var(--jstock-primary-hover); background-color: rgba(255, 255, 255, 0.6); }
+.jstock-tab-btn.active {
+  background-color: #ffffff;
+  color: var(--jstock-primary-hover);
+  box-shadow: 0 2px 8px -2px rgba(76, 29, 149, 0.25);
+}
+.jstock-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background-color: rgba(109, 40, 217, 0.1);
+  color: var(--jstock-primary-hover);
+}
+.jstock-tab-btn.active .jstock-tab-badge { background: var(--jstock-grad); color: #ffffff; }
+
+/* ---------- split-screen login layout ---------- */
+.jstock-login-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 45% 55%;
+  background-color: #ffffff;
+}
+.jstock-login-brand {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 52px 48px 40px;
+  color: #ffffff;
+  background: linear-gradient(145deg, #17143b 0%, #2e1d6b 46%, #5b21b6 100%);
+}
+.jstock-login-brand::before {
+  content: '';
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  top: -140px;
+  right: -130px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.28) 0%, rgba(167, 139, 250, 0) 70%);
+  pointer-events: none;
+}
+.jstock-login-brand::after {
+  content: '';
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  bottom: -160px;
+  left: -110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.26) 0%, rgba(99, 102, 241, 0) 72%);
+  pointer-events: none;
+}
+.jstock-login-right {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #ffffff;
+  padding: 40px clamp(28px, 7vw, 88px) 28px;
+}
+.jstock-login-mobile-mark {
+  display: none;
+}
+.jstock-login-submit {
+  transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+.jstock-login-submit:hover:not(:disabled) {
+  background-color: #5b21b6 !important;
+  box-shadow: 0 10px 24px -10px rgba(109, 40, 217, 0.55);
+}
+.jstock-login-submit:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.jstock-login-eye:hover {
+  color: #5b21b6 !important;
+  background-color: #f5f3ff !important;
+}
+.jstock-login-link:hover {
+  color: #4c1d95 !important;
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .jstock-login-shell {
+    grid-template-columns: 1fr;
+  }
+  .jstock-login-brand {
+    display: none;
+  }
+  .jstock-login-right {
+    padding: 36px 24px 24px;
+  }
+  .jstock-login-mobile-mark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+}
+
+@media (max-width: 960px) {
+  .jstock-card { padding: 12px; }
+}
+
+/* ---------- A4 business document template (QT / INV / DO / RC) ---------- */
+.jstock-doc-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.jstock-doc-sheet {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #ffffff;
+  border: 1px solid #ddd6fe;
+  border-radius: 10px;
+  padding: 20px 22px 22px;
+  color: #1e1b4b;
+  font-size: 11.5px;
+  line-height: 1.48;
+  box-shadow: 0 6px 24px -14px rgba(30, 27, 75, 0.22);
+  overflow-x: auto;
+}
+
+.jstock-doc-top-group {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.jstock-doc-accent-bar {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1e1b4b 0%, #4c1d95 55%, #7c3aed 100%);
+}
+
+.jstock-doc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid #ddd6fe;
+}
+
+.jstock-doc-company {
+  flex: 1.3;
+  min-width: 0;
+}
+
+.jstock-doc-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.jstock-doc-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1e1b4b 0%, #5b21b6 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.jstock-doc-brand-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: #1e1b4b;
+  letter-spacing: -0.3px;
+  line-height: 1.15;
+}
+
+.jstock-doc-legal-name {
+  font-size: 12.2px;
+  font-weight: 700;
+  color: #4c1d95;
+  margin-top: 1px;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.jstock-doc-nowrap {
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.jstock-doc-company-meta {
+  font-size: 10.8px;
+  color: #4b4876;
+  line-height: 1.5;
+}
+
+.jstock-doc-meta-box {
+  width: 228px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jstock-doc-type-badge {
+  color: #ffffff;
+  padding: 9px 12px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.jstock-doc-type-th {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.jstock-doc-type-en {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.9px;
+  opacity: 0.88;
+  margin-top: 2px;
+}
+
+.jstock-doc-meta-grid {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  row-gap: 4px;
+  column-gap: 8px;
+  font-size: 10.8px;
+  color: #4b4876;
+  background-color: #faf8ff;
+  border: 1px solid #ece7fb;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.jstock-doc-meta-grid strong {
+  color: #1e1b4b;
+  text-align: right;
+  word-break: break-word;
+}
+
+.jstock-doc-status-pill {
+  display: inline-block;
+  float: right;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.jstock-doc-info-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 10px;
+}
+
+.jstock-doc-info-card {
+  border: 1px solid #ddd6fe;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background-color: #ffffff;
+}
+
+.jstock-doc-card-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #5b21b6;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed #ddd6fe;
+}
+
+.jstock-doc-card-primary {
+  font-size: 12.2px;
+  font-weight: 700;
+  color: #1e1b4b;
+  margin-bottom: 3px;
+}
+
+.jstock-doc-card-line {
+  font-size: 10.8px;
+  color: #4b4876;
+  line-height: 1.5;
+}
+
+.jstock-doc-terms-grid {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  row-gap: 4px;
+  column-gap: 8px;
+  font-size: 10.8px;
+}
+
+.jstock-doc-term-label {
+  color: #6b6894;
+}
+
+.jstock-doc-term-val {
+  color: #1e1b4b;
+  text-align: right;
+}
+
+.jstock-doc-table-wrap {
+  width: 100%;
+}
+
+.jstock-doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  border: 1px solid #c4b5fd;
+}
+
+.jstock-doc-table thead th {
+  background-color: #f3effd;
+  color: #312e81;
+  font-weight: 700;
+  font-size: 10.5px;
+  padding: 8px 8px;
+  border: 1px solid #c4b5fd;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.jstock-doc-table tbody td {
+  padding: 9px 8px;
+  border: 1px solid #ddd6fe;
+  vertical-align: top;
+  color: #1e1b4b;
+}
+
+.jstock-doc-sku {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #5b21b6;
+  background-color: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  border-radius: 4px;
+  padding: 0 5px;
+  margin-bottom: 2px;
+}
+
+.jstock-doc-item-name {
+  font-weight: 600;
+  color: #1e1b4b;
+  line-height: 1.4;
+}
+
+.jstock-doc-item-sub {
+  font-size: 10px;
+  color: #6b6894;
+  margin-top: 2px;
+}
+
+.jstock-doc-alert {
+  border: 1px solid;
+  border-radius: 7px;
+  padding: 8px 11px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.jstock-doc-summary-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.jstock-doc-summary-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jstock-doc-baht-box {
+  background-color: #f5f3ff;
+  border: 1px solid #c4b5fd;
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+
+.jstock-doc-baht-label {
+  font-size: 9.8px;
+  font-weight: 700;
+  color: #5b21b6;
+  margin-bottom: 2px;
+}
+
+.jstock-doc-baht-value {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
+.jstock-doc-payment-note {
+  border: 1px dashed #c4b5fd;
+  border-radius: 7px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.8px;
+}
+
+.jstock-doc-payment-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.jstock-doc-remark,
+.jstock-doc-remark-full {
+  font-size: 10.5px;
+  color: #4b4876;
+  line-height: 1.55;
+}
+
+.jstock-doc-remark-full {
+  background-color: #faf8ff;
+  border: 1px solid #ddd6fe;
+  border-radius: 7px;
+  padding: 9px 12px;
+}
+
+.jstock-doc-totals {
+  border: 1px solid #c4b5fd;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.jstock-doc-total-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #4b4876;
+  border-bottom: 1px solid #ece7fb;
+  background-color: #ffffff;
+}
+
+.jstock-doc-grand-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1e1b4b 0%, #5b21b6 100%);
+}
+
+.jstock-doc-signatures {
+  margin-top: 32px;
+  padding-top: 14px;
+  border-top: 1px solid #ddd6fe;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  text-align: center;
+}
+
+.jstock-doc-sig-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.jstock-doc-sig-line {
+  width: 82%;
+  height: 36px;
+  border-bottom: 1px solid #4b4876;
+  margin-bottom: 4px;
+}
+
+.jstock-doc-sig-role {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
+.jstock-doc-sig-company {
+  font-size: 8.6px;
+  color: #5b21b6;
+  line-height: 1.35;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.jstock-doc-sig-date {
+  font-size: 10px;
+  color: #6b6894;
+  margin-top: 2px;
+}
+
+.jstock-doc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.jstock-doc-print-hint {
+  font-size: 12px;
+  color: #6b6894;
+}
+
+.jstock-doc-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #6d28d9;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jstock-doc-print-btn:hover {
+  background-color: #5b21b6;
+  box-shadow: 0 8px 20px -10px rgba(109, 40, 217, 0.55);
+}
+
+@page {
+  size: A4 portrait;
+  margin: 7mm;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    text-rendering: optimizeLegibility;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    font-family: 'Noto Sans Thai', 'Sarabun', 'Leelawadee UI', 'Tahoma', sans-serif !important;
+  }
+
+  /* ซ่อนเฉพาะ UI ภายนอกเอกสาร (ห้ามซ่อน <section>, <table> หรือส่วนใด ๆ ภายใน .jstock-printable-bill) */
+  header:not(.jstock-doc-header),
+  footer:not(.jstock-doc-signatures),
+  aside,
+  nav,
+  .jstock-tab-bar,
+  .jstock-no-print,
+  .jstock-no-print *,
+  section:not(:has(.jstock-printable-bill)):not(.jstock-printable-bill *),
+  section:has(.jstock-printable-bill) > h3,
+  main > div:first-child:not(:has(.jstock-printable-bill)) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* ปลดล็อก overflow / height บนตัวครอบทั้งหมดเพื่อไม่ให้ Chromium ตัดตารางหรือลายเซ็น */
+  div:has(> .jstock-printable-bill),
+  main:has(.jstock-printable-bill),
+  section:has(.jstock-printable-bill),
+  .jstock-doc-wrapper,
+  .jstock-doc-table-wrap {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    position: static !important;
+  }
+
+  div:has(> section > .jstock-doc-wrapper),
+  div:has(> section > div > .jstock-printable-bill) {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .jstock-printable-bill,
+  .jstock-printable-bill * {
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  .jstock-printable-bill.jstock-doc-sheet {
+    position: static !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 268mm !important;
+    max-height: none !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 1mm 1mm 2mm !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    font-size: 10.2px !important;
+    line-height: 1.4 !important;
+  }
+
+  /* กู้การแสดงผลของทุกส่วนภายในเอกสารให้ครบ 100% และกันระยะห่างก่อนบล็อกลายเซ็น */
+  .jstock-doc-top-group {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    padding-bottom: 28px !important;
+  }
+
+  .jstock-doc-accent-bar {
+    height: 4px !important;
+  }
+
+  .jstock-doc-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    padding-bottom: 7px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .jstock-doc-logo {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 18px !important;
+  }
+
+  .jstock-doc-brand-name {
+    font-size: 15px !important;
+    white-space: nowrap !important;
+  }
+
+  .jstock-doc-legal-name {
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+  }
+
+  .jstock-doc-company-meta {
+    font-size: 9.6px !important;
+    line-height: 1.42 !important;
+  }
+
+  .jstock-doc-meta-box {
+    width: 205px !important;
+    gap: 5px !important;
+  }
+
+  .jstock-doc-type-badge {
+    padding: 6px 9px !important;
+  }
+
+  .jstock-doc-type-th {
+    font-size: 12.5px !important;
+  }
+
+  .jstock-doc-type-en {
+    font-size: 8.6px !important;
+  }
+
+  .jstock-doc-meta-grid {
+    padding: 5px 8px !important;
+    font-size: 9.6px !important;
+    row-gap: 2px !important;
+  }
+
+  .jstock-doc-info-grid {
+    display: grid !important;
+    grid-template-columns: 1.15fr 1fr !important;
+    gap: 8px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .jstock-doc-info-card {
+    display: block !important;
+    padding: 7px 9px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .jstock-doc-card-title {
+    font-size: 9.6px !important;
+    padding-bottom: 3px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .jstock-doc-card-primary {
+    font-size: 10.8px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .jstock-doc-card-line,
+  .jstock-doc-terms-grid {
+    font-size: 9.6px !important;
+    line-height: 1.42 !important;
+    row-gap: 2px !important;
+  }
+
+  .jstock-doc-table {
+    display: table !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 10px !important;
+  }
+
+  .jstock-doc-table thead {
+    display: table-header-group !important;
+  }
+
+  .jstock-doc-table tbody {
+    display: table-row-group !important;
+  }
+
+  .jstock-doc-table tr {
+    display: table-row !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .jstock-doc-table th,
+  .jstock-doc-table td {
+    display: table-cell !important;
+    padding: 6px 6px !important;
+  }
+
+  .jstock-doc-table thead th {
+    font-size: 9.6px !important;
+  }
+
+  .jstock-doc-alert {
+    display: block !important;
+    padding: 6px 9px !important;
+    font-size: 9.6px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .jstock-doc-summary-grid {
+    display: grid !important;
+    grid-template-columns: 1.25fr 1fr !important;
+    gap: 10px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .jstock-doc-baht-box {
+    padding: 6px 8px !important;
+  }
+
+  .jstock-doc-baht-value {
+    font-size: 10.6px !important;
+  }
+
+  .jstock-doc-payment-note {
+    padding: 5px 8px !important;
+    font-size: 9.6px !important;
+  }
+
+  .jstock-doc-remark,
+  .jstock-doc-remark-full {
+    display: block !important;
+    font-size: 9.5px !important;
+    padding: 6px 9px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .jstock-doc-total-row {
+    padding: 4px 8px !important;
+    font-size: 9.6px !important;
+  }
+
+  .jstock-doc-grand-row {
+    padding: 6px 8px !important;
+    font-size: 11.5px !important;
+  }
+
+  /* บล็อกลายเซ็นทั้ง 3 ช่องดันชิดโซนล่างของหน้า A4 และไม่ถูกตัดหน้า */
+  .jstock-doc-signatures {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 10px !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    overflow: visible !important;
+    margin-top: auto !important;
+    padding-top: 12px !important;
+    border-top: 1px solid #c4b5fd !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .jstock-doc-sig-col {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  .jstock-doc-sig-line {
+    height: 28px !important;
+    margin-bottom: 3px !important;
+  }
+
+  .jstock-doc-sig-role {
+    font-size: 9.8px !important;
+  }
+
+  .jstock-doc-sig-company {
+    font-size: 7.8px !important;
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+  }
+
+  .jstock-doc-sig-date {
+    font-size: 9px !important;
+  }
+}
