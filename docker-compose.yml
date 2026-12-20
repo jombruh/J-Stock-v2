@@ -56,5 +56,21 @@ services:
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
 
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: jstock-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: ${DB_PASSWORD:-jstock_root}
+      TZ: Asia/Bangkok
+    ports:
+      - "${PMA_PORT:-8080}:80"
+
 volumes:
   jstock_db_data:

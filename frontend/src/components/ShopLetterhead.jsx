@@ -1,8 +1,9 @@
 import React from 'react';
-import { SHOP_INFO } from '../data/shopInfo';
+import { useCompanyInfo } from '../hooks/useCompanyInfo';
 
 // หัวเอกสารร้านค้า ใช้ร่วมกันทุกเอกสารที่พิมพ์ (ใบเสนอราคา / ใบวางบิล / ใบเสร็จ / ใบส่งสินค้า)
 export default function ShopLetterhead() {
+  const companyInfo = useCompanyInfo();
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginBottom: '6px' }}>
       <div
@@ -23,13 +24,13 @@ export default function ShopLetterhead() {
         J
       </div>
       <div style={{ fontSize: '11.5px', lineHeight: '1.55', color: '#4b4876' }}>
-        <div style={{ fontSize: '15px', fontWeight: 800, color: '#1e1b4b' }}>{SHOP_INFO.legalName}</div>
-        <div>{SHOP_INFO.address}</div>
+        <div style={{ fontSize: '15px', fontWeight: 800, color: '#1e1b4b' }}>{companyInfo.legalName}</div>
+        <div>{companyInfo.address}</div>
         <div>
-          เลขประจำตัวผู้เสียภาษี {SHOP_INFO.taxId} · โทร {SHOP_INFO.phone}
+          เลขประจำตัวผู้เสียภาษี {companyInfo.taxId} · โทร {companyInfo.phone}
         </div>
         <div>
-          {SHOP_INFO.email} · {SHOP_INFO.website}
+          {companyInfo.email} · {companyInfo.website}
         </div>
       </div>
     </div>

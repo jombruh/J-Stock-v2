@@ -1,5 +1,5 @@
 import React from 'react';
-import { SHOP_INFO } from '../data/shopInfo';
+import { useCompanyInfo } from '../hooks/useCompanyInfo';
 import { toBahtText } from '../utils/bahtText';
 
 const DOC_META = {
@@ -63,6 +63,7 @@ export default function DocumentTemplate({
   alertNote = null,
   printLabel = 'พิมพ์ / บันทึกเอกสารเป็น PDF (A4)',
 }) {
+  const companyInfo = useCompanyInfo();
   const meta = DOC_META[docKind] || DOC_META.INV;
   const titleTh = docTitleTh || meta.th;
   const titleEn = docTitleEn || meta.en;
@@ -88,17 +89,17 @@ export default function DocumentTemplate({
               <div className="jstock-doc-logo-row">
                 <div className="jstock-doc-logo">J</div>
                 <div>
-                  <div className="jstock-doc-brand-name">{SHOP_INFO.brand}</div>
-                  <div className="jstock-doc-legal-name">{SHOP_INFO.legalName}</div>
+                  <div className="jstock-doc-brand-name">{companyInfo.brand}</div>
+                  <div className="jstock-doc-legal-name">{companyInfo.legalName}</div>
                 </div>
               </div>
               <div className="jstock-doc-company-meta">
-                <div>{SHOP_INFO.address}</div>
+                <div>{companyInfo.address}</div>
                 <div>
-                  เลขประจำตัวผู้เสียภาษี: <strong>{SHOP_INFO.taxId}</strong>
+                  เลขประจำตัวผู้เสียภาษี: <strong>{companyInfo.taxId}</strong>
                 </div>
                 <div>
-                  โทร: {SHOP_INFO.phone} · อีเมล: {SHOP_INFO.email}
+                  โทร: {companyInfo.phone} · อีเมล: {companyInfo.email}
                 </div>
               </div>
             </div>
@@ -353,7 +354,7 @@ export default function DocumentTemplate({
             <div className="jstock-doc-sig-line" />
             <div className="jstock-doc-sig-role">ผู้มีอำนาจลงนาม</div>
             <div className="jstock-doc-sig-company">
-              ในนาม <span className="jstock-doc-nowrap">{SHOP_INFO.legalName}</span>
+              ในนาม <span className="jstock-doc-nowrap">{companyInfo.legalName}</span>
             </div>
             <div className="jstock-doc-sig-date">วันที่ _____ / _____ / ________</div>
           </div>

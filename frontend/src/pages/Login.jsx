@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api/client';
+import { useCompanyInfo } from '../hooks/useCompanyInfo';
 
 const HIGHLIGHTS = [
   {
@@ -45,6 +46,7 @@ export default function Login({
   onRetryDb,
   onInitDb,
 }) {
+  const companyInfo = useCompanyInfo();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -152,7 +154,7 @@ export default function Login({
         </div>
 
         <div style={styles.brandFooter}>
-          บริษัท เจ-สต็อก อันดามัน ซัพพลาย จำกัด · จังหวัดภูเก็ต
+          {companyInfo.legalName}
         </div>
       </aside>
 

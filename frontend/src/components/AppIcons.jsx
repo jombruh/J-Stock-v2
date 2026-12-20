@@ -268,6 +268,15 @@ export function FeatureCardIcon({ name, size = 54, color = '#6d28d9' }) {
           <path d="M42 36c5.5.8 10 5 10 12" />
         </svg>
       );
+    case 'shop':
+      return (
+        <svg {...props}>
+          <path d="M12 24l4-10h32l4 10" />
+          <path d="M14 24v26h36V24" />
+          <path d="M26 50V36h12v14" />
+          <line x1="12" y1="24" x2="52" y2="24" />
+        </svg>
+      );
     case 'history':
     default:
       return (

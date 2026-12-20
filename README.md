@@ -38,7 +38,7 @@ mysql -u root -p < database/jstock_db.sql
 ```
 หรือเปิด Backend แล้วกดปุ่ม **"สร้างตาราง DB (Init)"** บนหน้า Login (เรียก `POST /api/init-db`)
 
-บัญชีเริ่มต้นใน `jstock_db` (บริษัท เจ-สต็อก อันดามัน ซัพพลาย จำกัด จ.ภูเก็ต — กรอกแค่ Username และ Password ระบบดึงสิทธิ์ให้อัตโนมัติ รหัสผ่านทุกบัญชี: **`1234`**):
+บัญชีเริ่มต้นใน `jstock_db` (บริษัท เจริญทรัพย์มั่งคั่ง จำกัด (สำนักงานใหญ่) — กรอกแค่ Username และ Password ระบบดึงสิทธิ์ให้อัตโนมัติ รหัสผ่านทุกบัญชี: **`1234`**):
 | ID | Username | ชื่อ–นามสกุล (สมมุติ) | Role |
 | :--- | :--- | :--- | :--- |
 | `U501` | `admin` | กิตติศักดิ์ วัฒนากูล | `admin` |
@@ -72,6 +72,7 @@ docker compose up --build
 - **Frontend (Vite):** `http://localhost:5173` (`--host 0.0.0.0`, proxy `/api/*` → `http://backend:8000`)
 - **Backend (FastAPI):** `http://127.0.0.1:8000/docs` (เชื่อม `DB_HOST=db:3306`, fallback `127.0.0.1` เมื่อรันนอก Docker)
 - **Database (MariaDB):** `jstock_db` (mount `database/jstock_db.sql` → `/docker-entrypoint-initdb.d/init.sql`, พอร์ต host `3307` กันชน XAMPP `3306`)
+- **phpMyAdmin:** `http://localhost:8080` (เปิดดูตารางใน `jstock_db` ผ่านเบราว์เซอร์ได้ทันที)
 - ปิดระบบและล้าง volume: `docker compose down -v` *(หากเปิด `npm run dev` / `uvicorn` บนเครื่องอยู่ ให้หยุดก่อน)*
 
 ## โหมดทำงาน

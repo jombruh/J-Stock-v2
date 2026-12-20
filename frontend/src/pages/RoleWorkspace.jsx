@@ -4,9 +4,11 @@ import SalesDashboard from './SalesDashboard';
 import AccountDashboard from './AccountDashboard';
 import WarehouseReceiving from './WarehouseReceiving';
 import SystemAdminPanel from './SystemAdminPanel';
+import CompanySettings from './CompanySettings';
 import ProductCategoryManager from '../components/ProductCategoryManager';
 import { NavIcon, FeatureCardIcon } from '../components/AppIcons';
 import { api } from '../api/client';
+import { useCompanyInfo } from '../hooks/useCompanyInfo';
 
 export default function RoleWorkspace({
   user,
@@ -34,6 +36,7 @@ export default function RoleWorkspace({
 }) {
   const role = user.role;
   const isAdmin = role === 'admin';
+  const companyInfo = useCompanyInfo();
 
   const [activeView, setActiveView] = useState('hub');
   const [adminSection, setAdminSection] = useState('products');
@@ -128,6 +131,7 @@ export default function RoleWorkspace({
         { id: 'admin:purchasing', icon: 'po', label: 'จัดซื้อ & ใบสั่งซื้อ (PO)', group: 'คลัง & จัดซื้อ' },
         { id: 'admin:customers', icon: 'contact', label: 'ลูกค้า (CRM)', group: 'ระบบ & ผู้ใช้' },
         { id: 'admin:users', icon: 'users', label: 'ผู้ใช้งาน & สิทธิ์', group: 'ระบบ & ผู้ใช้' },
+        { id: 'company', icon: 'shop', label: 'ตั้งค่าบริษัท', group: 'ระบบ & ผู้ใช้' },
         { id: 'admin:logs', icon: 'history', label: 'ประวัติการใช้งาน', group: 'ระบบ & ผู้ใช้' },
       ],
       cards: [
@@ -227,6 +231,16 @@ export default function RoleWorkspace({
             'เพิ่ม / ลบบัญชีพนักงาน',
             'ปรับสิทธิ์ Role ได้ทุกตำแหน่ง',
             'ระงับหรือเปิดใช้งานบัญชี',
+          ],
+        },
+        {
+          id: 'company',
+          icon: 'shop',
+          title: 'ตั้งค่าบริษัท',
+          bullets: [
+            'แก้ไขชื่อบริษัทและที่อยู่ออกเอกสาร',
+            'อัปเดตเลขผู้เสียภาษี เบอร์โทร อีเมล',
+            'ซิงก์หัวบิลและลายเซ็น QT/INV/DO/RC อัตโนมัติ',
           ],
         },
         {
@@ -549,6 +563,11 @@ export default function RoleWorkspace({
       {/* BODY: GROUPED SIDEBAR + WORKSPACE CONTENT */}
       <div style={styles.bodyWrap}>
         <aside style={styles.sidebar}>
+          <div style={styles.sidebarCompanyBanner}>
+            <div style={styles.sidebarCompanyApp}>J-Stock</div>
+            <div style={styles.sidebarCompanyName}>{companyInfo.legalName}</div>
+          </div>
+
           <nav style={styles.sidebarList}>
             {sidebarGroups.map((group) => (
               <div key={group.title} style={styles.sidebarGroup}>
@@ -582,7 +601,10 @@ export default function RoleWorkspace({
 
           <div style={styles.sidebarFooter}>
             <div style={{ fontWeight: 700, color: '#1e1b4b', fontSize: '12.5px' }}>J-Stock</div>
-            <div style={{ fontSize: '11.5px', color: '#6b6894', lineHeight: '1.5' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#5b21b6', lineHeight: '1.45', marginTop: '2px' }}>
+              {companyInfo.legalName}
+            </div>
+            <div style={{ fontSize: '11px', color: '#6b6894', lineHeight: '1.45', marginTop: '2px' }}>
               {config.roleLabel}
             </div>
           </div>
@@ -765,6 +787,11 @@ export default function RoleWorkspace({
               dbStatus={dbStatus}
               onRefreshDb={refreshFromDb}
             />
+          )}
+
+          {/* VIEW: COMPANY SETTINGS (Admin Only) */}
+          {activeView === 'company' && isAdmin && (
+            <CompanySettings addLog={addLog} />
           )}
 
           {/* VIEW: SYSTEM ADMIN PANEL */}
@@ -1165,6 +1192,24 @@ const styles = {
     padding: '14px 18px',
     borderTop: '1px solid #f1edfc',
     backgroundColor: '#faf8ff',
+  },
+  sidebarCompanyBanner: {
+    padding: '14px 18px 12px',
+    borderBottom: '1px solid #f1edfc',
+    backgroundColor: '#faf8ff',
+  },
+  sidebarCompanyApp: {
+    fontSize: '12px',
+    fontWeight: '800',
+    color: '#6d28d9',
+    letterSpacing: '0.2px',
+  },
+  sidebarCompanyName: {
+    fontSize: '12px',
+    fontWeight: '600',
+    color: '#1e1b4b',
+    lineHeight: '1.45',
+    marginTop: '3px',
   },
   contentArea: {
     flex: 1,
