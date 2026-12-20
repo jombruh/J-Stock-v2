@@ -8,6 +8,12 @@ import {
 import ProductCategoryManager from '../components/ProductCategoryManager';
 import { api } from '../api/client';
 import DocumentTemplate from '../components/DocumentTemplate';
+import {
+  NEW_SUPPLIER_OPTION,
+  getSavedSuppliers,
+  getLastSupplier,
+  rememberSupplier,
+} from '../utils/supplierStore';
 
 const isPoReceived = (status) =>
   status === 'รับสินค้าแล้ว' || status === 'ตรวจรับเข้าคลังแล้ว';
@@ -51,10 +57,14 @@ export default function WarehouseReceiving({
   const [selectedCategory, setSelectedCategory] = useState('ทั้งหมด');
   const [deliveryPreview, setDeliveryPreview] = useState(null);
 
-  // State สำหรับสร้าง PO ใหม่
+  // State สำหรับสร้าง PO ใหม่ (จำรายชื่อซัพพลายเออร์ที่เคยใช้ไว้เลือกได้ทันที)
   const [newPoProductId, setNewPoProductId] = useState(products[0]?.id || '');
-  const [newPoSupplier, setNewPoSupplier] = useState('บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป');
+  const [savedSuppliers, setSavedSuppliers] = useState(() => getSavedSuppliers(poList));
+  const [newPoSupplier, setNewPoSupplier] = useState(() => getLastSupplier(poList));
+  const [customPoSupplier, setCustomPoSupplier] = useState('');
   const [newPoQty, setNewPoQty] = useState(50);
+
+  const supplierOptions = [...new Set([...savedSuppliers, ...getSavedSuppliers(poList)])];
 
   // สร้าง PO ใหม่
   const handleCreatePo = async (e) => {
@@ -62,12 +72,25 @@ export default function WarehouseReceiving({
     const targetProd = products.find((p) => p.id === newPoProductId) || products[0];
     if (!targetProd) return;
     const qtyVal = Math.max(1, Number(newPoQty) || 1);
+    const resolvedSupplier =
+      newPoSupplier === NEW_SUPPLIER_OPTION
+        ? customPoSupplier.trim()
+        : newPoSupplier.trim();
+    if (!resolvedSupplier) {
+      alert('กรุณาระบุชื่อซัพพลายเออร์');
+      return;
+    }
+
+    const updatedSuppliers = rememberSupplier(resolvedSupplier, poList);
+    setSavedSuppliers(updatedSuppliers);
+    setNewPoSupplier(resolvedSupplier);
+    setCustomPoSupplier('');
 
     if (dbStatus === 'connected') {
       try {
         const res = await api.createPurchaseOrder({
           productId: targetProd.id,
-          supplier: newPoSupplier.trim() || 'ซัพพลายเออร์ทั่วไป',
+          supplier: resolvedSupplier,
           orderedQty: qtyVal,
         });
         await onRefreshDb?.();
@@ -82,7 +105,7 @@ export default function WarehouseReceiving({
     const poNum = poList.length + 201;
     const newPo = {
       poId: `PO-2026-${String(poNum).padStart(3, '0')}`,
-      supplier: newPoSupplier.trim() || 'ซัพพลายเออร์ทั่วไป',
+      supplier: resolvedSupplier,
       productId: targetProd.id,
       productName: targetProd.name,
       orderedQty: qtyVal,
@@ -450,13 +473,29 @@ export default function WarehouseReceiving({
                     </option>
                   ))}
                 </select>
-                <input
-                  type="text"
-                  placeholder="ชื่อซัพพลายเออร์"
+                <select
                   value={newPoSupplier}
                   onChange={(e) => setNewPoSupplier(e.target.value)}
-                  style={styles.input}
-                />
+                  style={styles.select}
+                  title="เลือกซัพพลายเออร์ที่เคยบันทึกไว้ หรือเพิ่มชื่อใหม่"
+                >
+                  {supplierOptions.map((sup) => (
+                    <option key={sup} value={sup}>
+                      {sup}
+                    </option>
+                  ))}
+                  <option value={NEW_SUPPLIER_OPTION}>+ เพิ่มชื่อซัพพลายเออร์ใหม่...</option>
+                </select>
+                {newPoSupplier === NEW_SUPPLIER_OPTION && (
+                  <input
+                    type="text"
+                    placeholder="พิมพ์ชื่อซัพพลายเออร์ใหม่ (ระบบจะจำไว้ให้)..."
+                    value={customPoSupplier}
+                    onChange={(e) => setCustomPoSupplier(e.target.value)}
+                    style={{ ...styles.input, minWidth: '220px' }}
+                    autoFocus
+                  />
+                )}
                 <input
                   type="number"
                   min="1"

@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import ProductCategoryManager from '../components/ProductCategoryManager';
 import { api } from '../api/client';
+import {
+  NEW_SUPPLIER_OPTION,
+  getSavedSuppliers,
+  getLastSupplier,
+  rememberSupplier,
+} from '../utils/supplierStore';
 
 const isPoReceived = (status) =>
   status === 'รับสินค้าแล้ว' || status === 'ตรวจรับเข้าคลังแล้ว';
@@ -56,10 +62,14 @@ export default function SystemAdminPanel({
   const [editingCustId, setEditingCustId] = useState(null);
   const [custDraft, setCustDraft] = useState({ name: '', vatType: 'Exclude 7%', phone: '' });
 
-  // PO form state
+  // PO form state (จำรายชื่อซัพพลายเออร์ที่เคยใช้)
   const [poProductId, setPoProductId] = useState(products[0]?.id || '');
-  const [poSupplier, setPoSupplier] = useState('บจก. อันดามัน สเตชันเนอรี่ กรุ๊ป');
+  const [savedSuppliers, setSavedSuppliers] = useState(() => getSavedSuppliers(purchaseOrders));
+  const [poSupplier, setPoSupplier] = useState(() => getLastSupplier(purchaseOrders));
+  const [customPoSupplier, setCustomPoSupplier] = useState('');
   const [poQty, setPoQty] = useState(50);
+
+  const supplierOptions = [...new Set([...savedSuppliers, ...getSavedSuppliers(purchaseOrders)])];
 
   // User form state
   const [newUserName, setNewUserName] = useState('');
@@ -299,12 +309,25 @@ export default function SystemAdminPanel({
     const targetProd = products.find((p) => p.id === poProductId) || products[0];
     if (!targetProd) return;
     const qtyVal = Math.max(1, Number(poQty) || 1);
+    const resolvedSupplier =
+      poSupplier === NEW_SUPPLIER_OPTION
+        ? customPoSupplier.trim()
+        : poSupplier.trim();
+    if (!resolvedSupplier) {
+      alert('กรุณาระบุชื่อซัพพลายเออร์');
+      return;
+    }
+
+    const updatedSuppliers = rememberSupplier(resolvedSupplier, purchaseOrders);
+    setSavedSuppliers(updatedSuppliers);
+    setPoSupplier(resolvedSupplier);
+    setCustomPoSupplier('');
 
     if (dbStatus === 'connected') {
       try {
         const res = await api.createPurchaseOrder({
           productId: targetProd.id,
-          supplier: poSupplier.trim() || 'ซัพพลายเออร์ทั่วไป',
+          supplier: resolvedSupplier,
           orderedQty: qtyVal,
         });
         await onRefreshDb?.();
@@ -319,7 +342,7 @@ export default function SystemAdminPanel({
     const poNum = purchaseOrders.length + 201;
     const newPo = {
       poId: `PO-2026-${String(poNum).padStart(3, '0')}`,
-      supplier: poSupplier.trim() || 'ซัพพลายเออร์ทั่วไป',
+      supplier: resolvedSupplier,
       productId: targetProd.id,
       productName: targetProd.name,
       orderedQty: qtyVal,
@@ -805,13 +828,27 @@ export default function SystemAdminPanel({
                   <option key={p.id} value={p.id}>{p.id} — {p.name}</option>
                 ))}
               </select>
-              <input
-                type="text"
-                placeholder="ซัพพลายเออร์..."
+              <select
                 value={poSupplier}
                 onChange={(e) => setPoSupplier(e.target.value)}
                 style={styles.input}
-              />
+                title="เลือกซัพพลายเออร์ที่เคยบันทึกไว้ หรือเพิ่มชื่อใหม่"
+              >
+                {supplierOptions.map((sup) => (
+                  <option key={sup} value={sup}>{sup}</option>
+                ))}
+                <option value={NEW_SUPPLIER_OPTION}>+ เพิ่มชื่อซัพพลายเออร์ใหม่...</option>
+              </select>
+              {poSupplier === NEW_SUPPLIER_OPTION && (
+                <input
+                  type="text"
+                  placeholder="พิมพ์ชื่อซัพพลายเออร์ใหม่ (ระบบจะจำไว้ให้)..."
+                  value={customPoSupplier}
+                  onChange={(e) => setCustomPoSupplier(e.target.value)}
+                  style={{ ...styles.input, minWidth: '220px' }}
+                  autoFocus
+                />
+              )}
               <input
                 type="number"
                 min="1"

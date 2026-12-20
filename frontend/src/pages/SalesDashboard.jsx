@@ -301,117 +301,6 @@ export default function SalesDashboard({
     });
   };
 
-  // กดออกบิลชำระเงินครั้งถัดไป (สำหรับกรณีแบ่ง 2 หรือ 3 ครั้ง)
-  const handleIssueNextBill = async (record) => {
-    if (record.remainingTerms <= 0) return;
-
-    const nextTerm = record.currentTerm + 1;
-    const isLastTerm = nextTerm === record.totalTerms;
-
-    let payThisTime = record.remainingBalance;
-    if (!isLastTerm) {
-      const input = window.prompt(
-        `ระบุยอดชำระสำหรับครั้งที่ ${nextTerm} จาก ${record.totalTerms} ครั้ง (ยอดคงเหลือทั้งหมด ฿${record.remainingBalance.toFixed(2)}):`,
-        (record.remainingBalance / record.remainingTerms).toFixed(2)
-      );
-      if (input === null) return;
-      payThisTime = Math.min(Math.max(1, Number(input)), record.remainingBalance);
-    } else {
-      const ok = window.confirm(
-        `ออกบิลปิดยอดครั้งสุดท้าย (ครั้งที่ ${nextTerm}/${record.totalTerms}) จำนวน ฿${payThisTime.toLocaleString(undefined, { minimumFractionDigits: 2 })} ใช่หรือไม่?`
-      );
-      if (!ok) return;
-    }
-
-    const today = new Date().toLocaleDateString('th-TH');
-
-    if (dbStatus === 'connected') {
-      try {
-        const res = await api.paySalesOrder(record.id, payThisTime);
-        await onRefreshDb?.();
-        addLog?.('ออกบิลชำระงวดถัดไป', `${record.id} (${res.receiptNo}) งวดที่ ${res.paidTerm}`);
-        setDocPreview({
-          docType: `ใบวางบิล (ครั้งที่ ${res.termNumber}/${res.totalTerms})`,
-          billId: record.id,
-          date: today,
-          customer: record.customer,
-          product: record.product,
-          orderQty: record.orderQty,
-          canDeliverQty: record.canDeliverQty,
-          shortageQty: record.shortageQty,
-          vatAmount: record.vatAmount || 0,
-          grandTotal: record.grandTotal,
-          paymentPlan: record.paymentPlan,
-          termNumber: res.termNumber,
-          totalTerms: res.totalTerms,
-          amountThisBill: res.amount,
-          paidSoFar: res.paidSoFar,
-          remainingBalance: res.remainingBalance,
-          remainingTerms: Math.max(0, res.totalTerms - res.termNumber),
-        });
-        setActiveTab('create');
-        return;
-      } catch (err) {
-        alert(err.message);
-        return;
-      }
-    }
-
-    const newPaidSoFar = record.paidSoFar + payThisTime;
-    const newRemainingBalance = Math.max(0, record.grandTotal - newPaidSoFar);
-    const newRemainingTerms = record.totalTerms - nextTerm;
-
-    const updatedRecords = salesRecords.map((r) =>
-      r.id === record.id
-        ? {
-            ...r,
-            currentTerm: nextTerm,
-            paidSoFar: newPaidSoFar,
-            remainingBalance: newRemainingBalance,
-            remainingTerms: newRemainingTerms,
-          }
-        : r
-    );
-    setSalesRecords(updatedRecords);
-
-    if (sharedOrders && setSharedOrders) {
-      setSharedOrders(
-        sharedOrders.map((o) =>
-          o.id === record.id
-            ? {
-                ...o,
-                paidInstallments: Math.min(o.installments, nextTerm),
-                paidSoFar: newPaidSoFar,
-                remainingBalance: newRemainingBalance,
-              }
-            : o
-        )
-      );
-    }
-    addLog?.('ออกบิลชำระงวดถัดไป', `${record.id} งวดที่ ${nextTerm}/${record.totalTerms}`);
-
-    setDocPreview({
-      docType: `ใบวางบิล (ครั้งที่ ${nextTerm}/${record.totalTerms})`,
-      billId: record.id,
-      date: today,
-      customer: record.customer,
-      product: record.product,
-      orderQty: record.orderQty,
-      canDeliverQty: record.canDeliverQty,
-      shortageQty: record.shortageQty,
-      vatAmount: record.vatAmount,
-      grandTotal: record.grandTotal,
-      paymentPlan: record.paymentPlan,
-      termNumber: nextTerm,
-      totalTerms: record.totalTerms,
-      amountThisBill: payThisTime,
-      paidSoFar: newPaidSoFar,
-      remainingBalance: newRemainingBalance,
-      remainingTerms: newRemainingTerms,
-    });
-    setActiveTab('create');
-  };
-
   const handleDeleteRecord = async (rec) => {
     if (!window.confirm(`ต้องการลบบิลขาย ${rec.id} ออกจากรายการหรือไม่?`)) return;
     if (dbStatus === 'connected') {
@@ -823,7 +712,7 @@ export default function SalesDashboard({
                   <th style={styles.th}>ชำระแล้ว</th>
                   <th style={styles.th}>ยอดคงเหลือ</th>
                   <th style={styles.th}>งวดที่เหลือ</th>
-                  <th style={styles.th}>ออกบิลถัดไป</th>
+                  <th style={styles.th}>เอกสาร / จัดการ</th>
                 </tr>
               </thead>
               <tbody>
@@ -889,14 +778,13 @@ export default function SalesDashboard({
                           พิมพ์ใบวางบิล
                         </button>
                         {rec.remainingTerms > 0 ? (
-                          <button
-                            onClick={() => handleIssueNextBill(rec)}
-                            style={styles.nextBillBtn}
-                          >
-                            ยืนยันรับชำระงวดที่ {rec.currentTerm + 1}/{rec.totalTerms}
-                          </button>
+                          <span style={{ color: '#b45309', fontSize: '12px', alignSelf: 'center' }}>
+                            รอฝ่ายบัญชียืนยัน
+                          </span>
                         ) : (
-                          <span style={{ color: '#16a34a', fontSize: '13px' }}>✓ เรียบร้อย</span>
+                          <span style={{ color: '#16a34a', fontSize: '13px', alignSelf: 'center' }}>
+                            ✓ เรียบร้อย
+                          </span>
                         )}
                         {canManageAll && (
                           <button

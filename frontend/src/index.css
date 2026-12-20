@@ -485,12 +485,12 @@ button:focus-visible {
 .jstock-doc-card-title {
   font-size: 10.5px;
   font-weight: 700;
-  color: #5b21b6;
+  color: var(--doc-accent, #5b21b6);
   text-transform: uppercase;
   letter-spacing: 0.3px;
   padding-bottom: 5px;
   margin-bottom: 6px;
-  border-bottom: 1px dashed #ddd6fe;
+  border-bottom: 1px dashed var(--doc-border, #ddd6fe);
 }
 
 .jstock-doc-card-primary {
@@ -531,23 +531,23 @@ button:focus-visible {
   width: 100%;
   border-collapse: collapse;
   font-size: 11px;
-  border: 1px solid #c4b5fd;
+  border: 1px solid var(--doc-border, #c4b5fd);
 }
 
 .jstock-doc-table thead th {
-  background-color: #f3effd;
-  color: #312e81;
+  background-color: var(--doc-soft, #f3effd);
+  color: var(--doc-head-text, #312e81);
   font-weight: 700;
   font-size: 10.5px;
   padding: 8px 8px;
-  border: 1px solid #c4b5fd;
+  border: 1px solid var(--doc-border, #c4b5fd);
   text-align: left;
   white-space: nowrap;
 }
 
 .jstock-doc-table tbody td {
   padding: 9px 8px;
-  border: 1px solid #ddd6fe;
+  border: 1px solid var(--doc-border, #ddd6fe);
   vertical-align: top;
   color: #1e1b4b;
 }
@@ -556,9 +556,9 @@ button:focus-visible {
   display: inline-block;
   font-size: 9.5px;
   font-weight: 700;
-  color: #5b21b6;
-  background-color: #f5f3ff;
-  border: 1px solid #ddd6fe;
+  color: var(--doc-accent, #5b21b6);
+  background-color: var(--doc-soft, #f5f3ff);
+  border: 1px solid var(--doc-border, #ddd6fe);
   border-radius: 4px;
   padding: 0 5px;
   margin-bottom: 2px;
@@ -598,8 +598,8 @@ button:focus-visible {
 }
 
 .jstock-doc-baht-box {
-  background-color: #f5f3ff;
-  border: 1px solid #c4b5fd;
+  background-color: var(--doc-soft, #f5f3ff);
+  border: 1px solid var(--doc-border, #c4b5fd);
   border-radius: 7px;
   padding: 8px 10px;
 }
@@ -607,7 +607,7 @@ button:focus-visible {
 .jstock-doc-baht-label {
   font-size: 9.8px;
   font-weight: 700;
-  color: #5b21b6;
+  color: var(--doc-accent, #5b21b6);
   margin-bottom: 2px;
 }
 
@@ -648,7 +648,7 @@ button:focus-visible {
 }
 
 .jstock-doc-totals {
-  border: 1px solid #c4b5fd;
+  border: 1px solid var(--doc-border, #c4b5fd);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -671,7 +671,7 @@ button:focus-visible {
   font-size: 13.5px;
   font-weight: 800;
   color: #ffffff;
-  background: linear-gradient(135deg, #1e1b4b 0%, #5b21b6 100%);
+  background: linear-gradient(135deg, var(--doc-dark, #1e1b4b) 0%, var(--doc-accent, #5b21b6) 100%);
 }
 
 .jstock-doc-signatures {

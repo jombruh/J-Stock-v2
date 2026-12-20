@@ -7,6 +7,12 @@ import {
 } from '../utils/excelReport';
 import DocumentTemplate from '../components/DocumentTemplate';
 import MonthlyStockSummaryPanel from '../components/MonthlyStockSummaryPanel';
+import {
+  loadSavedSlips,
+  savePaymentSlip,
+  buildDemoTransferSlip,
+  buildDemoSignedCashBill,
+} from '../utils/paymentSlip';
 
 export default function AccountDashboard({
   user,
@@ -39,19 +45,110 @@ export default function AccountDashboard({
   const [receiptData, setReceiptData] = useState(null);
   const [receiptSeq, setReceiptSeq] = useState(1);
 
+  // Modal แนบหลักฐานยืนยันรับชำระ (โอนเงิน = สลิป | เงินสด = บิลลงชื่อแล้ว) & ดูหลักฐานย้อนหลัง
+  const [savedSlips, setSavedSlips] = useState(() => loadSavedSlips());
+  const [confirmingOrder, setConfirmingOrder] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('transfer'); // 'transfer' | 'cash'
+  const [slipDraft, setSlipDraft] = useState(null);
+  const [slipRefInput, setSlipRefInput] = useState('');
+  const [submittingPay, setSubmittingPay] = useState(false);
+  const [viewingSlip, setViewingSlip] = useState(null);
+
   // ฟอร์มเพิ่มลูกค้าด่วน (สำหรับ Owner/Admin)
   const [newCustName, setNewCustName] = useState('');
   const [newCustVat, setNewCustVat] = useState('Exclude 7%');
   const [newCustPhone, setNewCustPhone] = useState('');
 
-  // บันทึกรับชำระเงินรายงวด และออกใบเสร็จรับเงิน (Receipt)
-  const handleRecordPayment = async (order) => {
+  const getOrderCustomerName = (order) =>
+    typeof order.customer === 'string'
+      ? order.customer
+      : order.customerName || order.customer?.name || '-';
+
+  const getNextPayAmount = (order) => {
+    const remaining = Number(order.remainingBalance ?? order.totalAmount) || 0;
+    const remTerms = Math.max(1, (Number(order.installments) || 1) - (Number(order.paidInstallments) || 0));
+    if (remTerms <= 1) return remaining;
+    return Math.round((remaining / remTerms) * 100) / 100;
+  };
+
+  // เปิดหน้าต่างแนบหลักฐานก่อนยืนยันรับชำระ
+  const openPaymentModal = (order) => {
     if (order.paidInstallments >= order.installments) return;
+    setConfirmingOrder(order);
+    setPaymentMethod('transfer');
+    setSlipDraft(null);
+    setSlipRefInput('');
+  };
+
+  const handleSelectPaymentMethod = (method) => {
+    setPaymentMethod(method);
+    setSlipDraft(null);
+    setSlipRefInput('');
+  };
+
+  const handleUploadSlipFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const prefix = paymentMethod === 'cash' ? 'CASH' : 'SLIP';
+      const refCode = `${prefix}-${Date.now().toString().slice(-6)}`;
+      setSlipDraft({
+        fileName: file.name,
+        refNo: refCode,
+        paymentMethod,
+        methodLabel:
+          paymentMethod === 'cash'
+            ? 'เงินสด (แนบบิลลงชื่อแล้ว)'
+            : 'โอนเงินผ่านธนาคาร',
+        isDemo: false,
+        uploadedAt: new Date().toLocaleString('th-TH'),
+        previewUrl: typeof reader.result === 'string' ? reader.result : '',
+      });
+      setSlipRefInput(refCode);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAttachDemoSlip = () => {
+    if (!confirmingOrder) return;
+    const payload = {
+      orderId: confirmingOrder.id,
+      customerName: getOrderCustomerName(confirmingOrder),
+      amount: getNextPayAmount(confirmingOrder),
+      termLabel: `${confirmingOrder.paidInstallments + 1} / ${confirmingOrder.installments}`,
+    };
+    const demo =
+      paymentMethod === 'cash'
+        ? buildDemoSignedCashBill(payload)
+        : buildDemoTransferSlip(payload);
+    setSlipDraft(demo);
+    setSlipRefInput(demo.refNo);
+  };
+
+  // บันทึกรับชำระเงินรายงวด (หลังแนบสลิปแล้ว) และออกใบเสร็จรับเงิน (Receipt)
+  const handleConfirmPaymentWithSlip = async () => {
+    if (!confirmingOrder || !slipDraft) return;
+    const order = confirmingOrder;
+    const finalRef = slipRefInput.trim() || slipDraft.refNo;
+    const slipToStore = {
+      ...slipDraft,
+      refNo: finalRef,
+      termLabel: `${order.paidInstallments + 1} / ${order.installments}`,
+      amount: getNextPayAmount(order),
+    };
 
     if (dbStatus === 'connected') {
       try {
+        setSubmittingPay(true);
         const res = await api.paySalesOrder(order.id);
         await onRefreshDb?.();
+        const updatedSlips = savePaymentSlip(order.id, {
+          ...slipToStore,
+          receiptNo: res.receiptNo,
+          amount: res.amount,
+        });
+        setSavedSlips(updatedSlips);
         setReceiptData({
           receiptNo: res.receiptNo,
           invoiceId: res.invoiceId,
@@ -59,21 +156,23 @@ export default function AccountDashboard({
           vatType: res.vatType,
           paidTerm: res.paidTerm,
           amount: res.amount,
+          slipRef: finalRef,
+          methodLabel: slipToStore.methodLabel,
           date: new Date().toLocaleDateString('th-TH'),
         });
-        addLog?.('รับชำระเงิน & ออกใบเสร็จ', `${res.receiptNo} (${order.id})`);
+        addLog?.(`ยืนยันรับชำระ (${slipToStore.methodLabel})`, `${res.receiptNo} (${order.id}) · อ้างอิง ${finalRef}`);
+        setConfirmingOrder(null);
+        setSlipDraft(null);
         return;
       } catch (err) {
         alert(err.message);
         return;
+      } finally {
+        setSubmittingPay(false);
       }
     }
 
-    const installmentAmount =
-      order.paidInstallments + 1 >= order.installments
-        ? Number(order.remainingBalance ?? order.totalAmount / order.installments)
-        : Math.round((order.totalAmount / order.installments) * 100) / 100;
-
+    const installmentAmount = getNextPayAmount(order);
     const updatedOrders = orders.map((o) => {
       if (o.id !== order.id) return o;
       const nextPaidInstallments = o.paidInstallments + 1;
@@ -93,16 +192,27 @@ export default function AccountDashboard({
     const receiptNo = `RC-${String(receiptSeq + 3000).padStart(4, '0')}`;
     setReceiptSeq(receiptSeq + 1);
 
+    const updatedSlips = savePaymentSlip(order.id, {
+      ...slipToStore,
+      receiptNo,
+      amount: installmentAmount,
+    });
+    setSavedSlips(updatedSlips);
+
     setReceiptData({
       receiptNo,
       invoiceId: order.id,
-      customer: typeof order.customer === 'string' ? order.customer : (order.customerName || order.customer?.name || '-'),
+      customer: getOrderCustomerName(order),
       vatType: order.vatType,
       paidTerm: `${order.paidInstallments + 1} / ${order.installments}`,
       amount: installmentAmount,
+      slipRef: finalRef,
+      methodLabel: slipToStore.methodLabel,
       date: new Date().toLocaleDateString('th-TH'),
     });
-    addLog?.('รับชำระเงิน & ออกใบเสร็จ', `${receiptNo} (${order.id})`);
+    addLog?.(`ยืนยันรับชำระ (${slipToStore.methodLabel})`, `${receiptNo} (${order.id}) · อ้างอิง ${finalRef}`);
+    setConfirmingOrder(null);
+    setSlipDraft(null);
   };
 
   const handleDeleteOrder = async (order) => {
@@ -317,10 +427,11 @@ export default function AccountDashboard({
                             </button>
                             {!isCompleted ? (
                               <button
-                                onClick={() => handleRecordPayment(order)}
+                                type="button"
+                                onClick={() => openPaymentModal(order)}
                                 style={styles.payBtn}
                               >
-                                ยืนยันรับชำระ & ออกใบเสร็จ
+                                แนบหลักฐาน & ยืนยันชำระ
                               </button>
                             ) : (
                               <button
@@ -330,19 +441,35 @@ export default function AccountDashboard({
                                     docTitle: 'ใบเสร็จรับเงิน (RECEIPT)',
                                     receiptNo: `RC-${order.id.slice(-4)}`,
                                     invoiceId: order.id,
-                                    customer:
-                                      typeof order.customer === 'string'
-                                        ? order.customer
-                                        : order.customerName || order.customer?.name || '-',
+                                    customer: getOrderCustomerName(order),
                                     vatType: order.vatType,
                                     paidTerm: `${order.paidInstallments} / ${order.installments}`,
                                     amount: Number(order.totalAmount) || 0,
+                                    slipRef: savedSlips[order.id]?.[0]?.refNo || '',
+                                    methodLabel: savedSlips[order.id]?.[0]?.methodLabel || '',
                                     date: new Date().toLocaleDateString('th-TH'),
                                   })
                                 }
-                                style={{ ...styles.payBtn, backgroundColor: '#6d28d9' }}
+                                style={{ ...styles.payBtn, backgroundColor: '#059669' }}
                               >
                                 พิมพ์ใบเสร็จ
+                              </button>
+                            )}
+                            {savedSlips[order.id]?.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setViewingSlip({
+                                    orderId: order.id,
+                                    customer: getOrderCustomerName(order),
+                                    slip: savedSlips[order.id][0],
+                                  })
+                                }
+                                style={styles.slipViewBtn}
+                              >
+                                {savedSlips[order.id][0]?.paymentMethod === 'cash'
+                                  ? `ดูบิลเงินสด (${savedSlips[order.id].length})`
+                                  : `ดูสลิป (${savedSlips[order.id].length})`}
                               </button>
                             )}
                             {canManageAll && (
@@ -452,7 +579,9 @@ export default function AccountDashboard({
                     }
                     note={
                       isInvoice
-                        ? 'กรุณาชำระเงินตามกำหนดเวลาและส่งหลักฐานการโอนเงินให้กับฝ่ายบัญชี'
+                        ? 'กรุณาชำระเงินตามกำหนดเวลาและส่งหลักฐานการชำระเงินให้กับฝ่ายบัญชี'
+                        : receiptData.slipRef
+                        ? `ได้รับชำระเงินเรียบร้อยแล้ว (${receiptData.methodLabel || 'โอนเงินผ่านธนาคาร'} · อ้างอิง: ${receiptData.slipRef})`
                         : 'ใบเสร็จรับเงินฉบับนี้จะสมบูรณ์ต่อเมื่อบริษัทได้รับเงินเรียบร้อยแล้ว'
                     }
                     printLabel="พิมพ์ / บันทึกเอกสารเป็น PDF (A4)"
@@ -710,6 +839,237 @@ export default function AccountDashboard({
           </div>
         )}
       </main>
+
+      {/* MODAL: เลือกวิธีชำระ & แนบหลักฐาน (โอนเงิน = สลิป | เงินสด = บิลลงชื่อแล้ว) */}
+      {confirmingOrder && (
+        <div
+          className="jstock-no-print"
+          style={styles.modalBackdrop}
+          onClick={() => !submittingPay && setConfirmingOrder(null)}
+        >
+          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.modalHeader}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '17px', color: '#1e1b4b' }}>
+                  ยืนยันรับชำระเงิน & แนบหลักฐาน
+                </h3>
+                <small style={{ color: '#6b6894' }}>
+                  บิล {confirmingOrder.id} · {getOrderCustomerName(confirmingOrder)}
+                </small>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmingOrder(null)}
+                style={styles.modalCloseX}
+                aria-label="ปิด"
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={styles.modalSummary}>
+              <div>
+                <span>งวดที่รับชำระ: </span>
+                <strong>
+                  งวดที่ {confirmingOrder.paidInstallments + 1} / {confirmingOrder.installments}
+                </strong>
+              </div>
+              <div>
+                <span>ยอดรับชำระครั้งนี้: </span>
+                <strong style={{ color: '#059669', fontSize: '16px' }}>
+                  ฿{getNextPayAmount(confirmingOrder).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                </strong>
+              </div>
+            </div>
+
+            {/* ตัวเลือกช่องทางการชำระเงิน */}
+            <div style={styles.methodTabs}>
+              <button
+                type="button"
+                onClick={() => handleSelectPaymentMethod('transfer')}
+                style={{
+                  ...styles.methodTabBtn,
+                  ...(paymentMethod === 'transfer' ? styles.methodTabActive : {}),
+                }}
+              >
+                โอนเงิน (แนบสลิป)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectPaymentMethod('cash')}
+                style={{
+                  ...styles.methodTabBtn,
+                  ...(paymentMethod === 'cash' ? styles.methodTabActive : {}),
+                }}
+              >
+                เงินสด (แนบบิลลงชื่อแล้ว)
+              </button>
+            </div>
+
+            {/* ปุ่มแนบไฟล์จริง หรือ ปุ่มจำลอง (Demo) ตามช่องทางที่เลือก */}
+            <div style={styles.slipActionRow}>
+              <label style={styles.uploadBtn}>
+                <span>
+                  {paymentMethod === 'cash'
+                    ? 'อัปโหลดรูปบิลที่ลงชื่อแล้ว'
+                    : 'อัปโหลดรูปสลิปโอนเงิน'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleUploadSlipFile}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleAttachDemoSlip}
+                style={styles.demoSlipBtn}
+              >
+                {paymentMethod === 'cash'
+                  ? '+ จำลองแนบบิลลงชื่อแล้ว (Demo)'
+                  : '+ จำลองแนบสลิปโอนแล้ว (Demo)'}
+              </button>
+            </div>
+
+            {slipDraft ? (
+              <div style={styles.slipPreviewBox}>
+                <div style={styles.slipFileMeta}>
+                  <span style={{ color: '#166534', fontWeight: 700 }}>
+                    ✓ แนบหลักฐานแล้ว ({slipDraft.methodLabel}): {slipDraft.fileName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSlipDraft(null);
+                      setSlipRefInput('');
+                    }}
+                    style={styles.clearSlipBtn}
+                  >
+                    ลบไฟล์
+                  </button>
+                </div>
+                {slipDraft.previewUrl && slipDraft.previewUrl.startsWith('data:image/') ? (
+                  <img
+                    src={slipDraft.previewUrl}
+                    alt={
+                      paymentMethod === 'cash'
+                        ? 'ตัวอย่างบิลเงินสดที่ลงชื่อแล้ว'
+                        : 'ตัวอย่างสลิปการโอนเงิน'
+                    }
+                    style={styles.slipImage}
+                  />
+                ) : (
+                  <div style={{ fontSize: '12.5px', color: '#4b4876', padding: '8px 0' }}>
+                    ไฟล์เอกสารแนบพร้อมบันทึก ({slipDraft.fileName})
+                  </div>
+                )}
+                <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#1e1b4b' }}>
+                    {paymentMethod === 'cash'
+                      ? 'เลขอ้างอิงบิลเงินสด / ผู้รับเงิน'
+                      : 'เลขอ้างอิงสลิป / หมายเหตุการโอน'}
+                  </label>
+                  <input
+                    type="text"
+                    value={slipRefInput}
+                    onChange={(e) => setSlipRefInput(e.target.value)}
+                    placeholder={
+                      paymentMethod === 'cash' ? 'เช่น CASH-261220-1234' : 'เช่น SLIP-261220-1234'
+                    }
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div style={styles.slipEmptyBox}>
+                {paymentMethod === 'cash' ? (
+                  <>
+                    ลูกค้าชำระด้วย<strong>เงินสด</strong> — กรุณาอัปโหลดรูปบิลที่ลูกค้าและผู้รับเงินลงชื่อแล้ว หรือกดปุ่ม{' '}
+                    <strong>“+ จำลองแนบบิลลงชื่อแล้ว (Demo)”</strong>
+                  </>
+                ) : (
+                  <>
+                    ลูกค้าชำระด้วย<strong>โอนเงิน</strong> — กรุณาอัปโหลดรูปสลิปโอนเงิน (ไม่ต้องแนบบิล) หรือกดปุ่ม{' '}
+                    <strong>“+ จำลองแนบสลิปโอนแล้ว (Demo)”</strong>
+                  </>
+                )}
+              </div>
+            )}
+
+            <div style={styles.modalFooter}>
+              <button
+                type="button"
+                onClick={() => setConfirmingOrder(null)}
+                style={styles.cancelModalBtn}
+                disabled={submittingPay}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPaymentWithSlip}
+                disabled={!slipDraft || submittingPay}
+                style={{
+                  ...styles.confirmPayBtn,
+                  opacity: !slipDraft || submittingPay ? 0.5 : 1,
+                  cursor: !slipDraft || submittingPay ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {submittingPay ? 'กำลังบันทึก...' : 'ยืนยันรับชำระ & ออกใบเสร็จ'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ดูหลักฐานสลิปที่แนบไว้ย้อนหลัง */}
+      {viewingSlip && (
+        <div
+          className="jstock-no-print"
+          style={styles.modalBackdrop}
+          onClick={() => setViewingSlip(null)}
+        >
+          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.modalHeader}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', color: '#1e1b4b' }}>
+                  หลักฐานการชำระเงิน (บิล {viewingSlip.orderId})
+                </h3>
+                <small style={{ color: '#6b6894' }}>
+                  {viewingSlip.customer} · {viewingSlip.slip.methodLabel || 'โอนเงินผ่านธนาคาร'} · อ้างอิง {viewingSlip.slip.refNo}
+                </small>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingSlip(null)}
+                style={styles.modalCloseX}
+                aria-label="ปิด"
+              >
+                ×
+              </button>
+            </div>
+            {viewingSlip.slip.previewUrl && viewingSlip.slip.previewUrl.startsWith('data:image/') ? (
+              <img
+                src={viewingSlip.slip.previewUrl}
+                alt="หลักฐานสลิปการโอนเงิน"
+                style={{ ...styles.slipImage, maxHeight: '380px' }}
+              />
+            ) : (
+              <div style={styles.slipEmptyBox}>ไฟล์แนบ: {viewingSlip.slip.fileName}</div>
+            )}
+            <div style={{ marginTop: '12px', textAlign: 'right' }}>
+              <button
+                type="button"
+                onClick={() => setViewingSlip(null)}
+                style={styles.confirmPayBtn}
+              >
+                ปิดหน้าต่าง
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -739,4 +1099,24 @@ const styles = {
   addCustForm: { display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' },
   input: { padding: '8px 10px', borderRadius: '10px', border: '1px solid #ddd6fe', fontSize: '13px', backgroundColor: '#fff' },
   receiptPaper: { border: '1px solid #ddd6fe', padding: '20px', borderRadius: '6px', backgroundColor: '#fff' },
+  slipViewBtn: { backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '5px 9px', borderRadius: '10px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600 },
+  modalBackdrop: { position: 'fixed', inset: 0, backgroundColor: 'rgba(30, 27, 75, 0.48)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 120, padding: '16px' },
+  modalCard: { backgroundColor: '#ffffff', borderRadius: '14px', padding: '22px', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 50px rgba(30, 27, 75, 0.25)', border: '1px solid #ddd6fe' },
+  modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '14px' },
+  modalCloseX: { background: '#f5f3ff', border: 'none', color: '#4b4876', width: '30px', height: '30px', borderRadius: '8px', fontSize: '18px', cursor: 'pointer', lineHeight: '28px' },
+  modalSummary: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', backgroundColor: '#faf8ff', border: '1px solid #ece7fb', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', marginBottom: '12px' },
+  methodTabs: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', backgroundColor: '#f3effd', padding: '4px', borderRadius: '10px', marginBottom: '12px' },
+  methodTabBtn: { border: 'none', backgroundColor: 'transparent', color: '#6b6894', borderRadius: '8px', padding: '8px 10px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' },
+  methodTabActive: { backgroundColor: '#ffffff', color: '#4c1d95', boxShadow: '0 2px 6px rgba(76, 29, 149, 0.16)' },
+  slipActionRow: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' },
+  uploadBtn: { flex: 1, textAlign: 'center', backgroundColor: '#ffffff', color: '#5b21b6', border: '1.5px dashed #8b5cf6', borderRadius: '10px', padding: '9px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' },
+  demoSlipBtn: { flex: 1, backgroundColor: '#ecfdf5', color: '#065f46', border: '1px solid #6ee7b7', borderRadius: '10px', padding: '9px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' },
+  slipPreviewBox: { backgroundColor: '#f8fafc', border: '1px solid #d1fae5', borderRadius: '10px', padding: '12px', marginBottom: '14px' },
+  slipFileMeta: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', marginBottom: '8px', gap: '8px' },
+  clearSlipBtn: { background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' },
+  slipImage: { display: 'block', width: '100%', maxHeight: '260px', objectFit: 'contain', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' },
+  slipEmptyBox: { border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '20px 14px', textAlign: 'center', fontSize: '12.5px', color: '#64748b', lineHeight: '1.6', marginBottom: '14px', backgroundColor: '#faf8ff' },
+  modalFooter: { display: 'flex', justifyContent: 'flex-end', gap: '8px' },
+  cancelModalBtn: { backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '10px', padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' },
+  confirmPayBtn: { backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '9px 16px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' },
 };

@@ -3,10 +3,46 @@ import { useCompanyInfo } from '../hooks/useCompanyInfo';
 import { toBahtText } from '../utils/bahtText';
 
 const DOC_META = {
-  QT: { th: 'ใบเสนอราคา', en: 'QUOTATION', badgeBg: '#312e81' },
-  INV: { th: 'ใบแจ้งหนี้ / ใบวางบิล', en: 'INVOICE / BILLING NOTE', badgeBg: '#4c1d95' },
-  DO: { th: 'ใบส่งสินค้า', en: 'DELIVERY NOTE', badgeBg: '#3730a3' },
-  RC: { th: 'ใบเสร็จรับเงิน', en: 'RECEIPT', badgeBg: '#5b21b6' },
+  QT: {
+    th: 'ใบเสนอราคา',
+    en: 'QUOTATION',
+    dark: '#134e4a',
+    accent: '#0f766e',
+    bright: '#14b8a6',
+    soft: '#f0fdfa',
+    border: '#99f6e4',
+    headText: '#115e59',
+  },
+  INV: {
+    th: 'ใบแจ้งหนี้ / ใบวางบิล',
+    en: 'INVOICE / BILLING NOTE',
+    dark: '#1e1b4b',
+    accent: '#5b21b6',
+    bright: '#7c3aed',
+    soft: '#f5f3ff',
+    border: '#c4b5fd',
+    headText: '#312e81',
+  },
+  DO: {
+    th: 'ใบส่งสินค้า',
+    en: 'DELIVERY NOTE',
+    dark: '#1e3a8a',
+    accent: '#2563eb',
+    bright: '#3b82f6',
+    soft: '#eff6ff',
+    border: '#bfdbfe',
+    headText: '#1e3a8a',
+  },
+  RC: {
+    th: 'ใบเสร็จรับเงิน',
+    en: 'RECEIPT',
+    dark: '#064e3b',
+    accent: '#059669',
+    bright: '#10b981',
+    soft: '#ecfdf5',
+    border: '#a7f3d0',
+    headText: '#065f46',
+  },
 };
 
 /**
@@ -76,21 +112,41 @@ export default function DocumentTemplate({
   const custPhone = customer?.phone || '-';
   const custVatType = customer?.vatType || '';
 
+  const showSignatures = docKind !== 'QT';
+  const themeVars = {
+    '--doc-dark': meta.dark,
+    '--doc-accent': meta.accent,
+    '--doc-bright': meta.bright,
+    '--doc-soft': meta.soft,
+    '--doc-border': meta.border,
+    '--doc-head-text': meta.headText,
+  };
+
   return (
     <div className="jstock-doc-wrapper">
-      <div className="jstock-printable-bill jstock-doc-sheet">
+      <div className="jstock-printable-bill jstock-doc-sheet" style={themeVars}>
         <div className="jstock-doc-top-group">
           {/* แถบสีเอกลักษณ์ด้านบน */}
-          <div className="jstock-doc-accent-bar" />
+          <div
+            className="jstock-doc-accent-bar"
+            style={{ background: `linear-gradient(90deg, ${meta.dark} 0%, ${meta.accent} 55%, ${meta.bright} 100%)` }}
+          />
 
           {/* 1. ส่วนหัวเอกสาร (Header) */}
           <header className="jstock-doc-header">
             <div className="jstock-doc-company">
               <div className="jstock-doc-logo-row">
-                <div className="jstock-doc-logo">J</div>
+                <div
+                  className="jstock-doc-logo"
+                  style={{ background: `linear-gradient(135deg, ${meta.dark} 0%, ${meta.accent} 100%)` }}
+                >
+                  J
+                </div>
                 <div>
                   <div className="jstock-doc-brand-name">{companyInfo.brand}</div>
-                  <div className="jstock-doc-legal-name">{companyInfo.legalName}</div>
+                  <div className="jstock-doc-legal-name" style={{ color: meta.accent }}>
+                    {companyInfo.legalName}
+                  </div>
                 </div>
               </div>
               <div className="jstock-doc-company-meta">
@@ -107,7 +163,7 @@ export default function DocumentTemplate({
             <div className="jstock-doc-meta-box">
               <div
                 className="jstock-doc-type-badge"
-                style={{ background: `linear-gradient(135deg, #1e1b4b 0%, ${meta.badgeBg} 100%)` }}
+                style={{ background: `linear-gradient(135deg, ${meta.dark} 0%, ${meta.accent} 100%)` }}
               >
                 <div className="jstock-doc-type-th">{titleTh}</div>
                 <div className="jstock-doc-type-en">{titleEn}</div>
@@ -338,27 +394,29 @@ export default function DocumentTemplate({
           )}
         </div>
 
-        {/* 5. ส่วนลงนามท้ายกระดาษ (3 คอลัมน์ชิดล่างของหน้า A4) */}
-        <footer className="jstock-doc-signatures">
-          <div className="jstock-doc-sig-col">
-            <div className="jstock-doc-sig-line" />
-            <div className="jstock-doc-sig-role">ผู้รับสินค้า / ผู้สั่งซื้อ</div>
-            <div className="jstock-doc-sig-date">วันที่ _____ / _____ / ________</div>
-          </div>
-          <div className="jstock-doc-sig-col">
-            <div className="jstock-doc-sig-line" />
-            <div className="jstock-doc-sig-role">ผู้ส่งสินค้า / ฝ่ายคลัง</div>
-            <div className="jstock-doc-sig-date">วันที่ _____ / _____ / ________</div>
-          </div>
-          <div className="jstock-doc-sig-col">
-            <div className="jstock-doc-sig-line" />
-            <div className="jstock-doc-sig-role">ผู้มีอำนาจลงนาม</div>
-            <div className="jstock-doc-sig-company">
-              ในนาม <span className="jstock-doc-nowrap">{companyInfo.legalName}</span>
+        {/* 5. ส่วนลงนามท้ายกระดาษ (ไม่แสดงในใบเสนอราคา QT) */}
+        {showSignatures ? (
+          <footer className="jstock-doc-signatures">
+            <div className="jstock-doc-sig-col">
+              <div className="jstock-doc-sig-line" />
+              <div className="jstock-doc-sig-role">ผู้รับสินค้า / ผู้สั่งซื้อ</div>
+              <div className="jstock-doc-sig-date">วันที่ _____ / _____ / ________</div>
             </div>
-            <div className="jstock-doc-sig-date">วันที่ _____ / _____ / ________</div>
-          </div>
-        </footer>
+            <div className="jstock-doc-sig-col">
+              <div className="jstock-doc-sig-line" />
+              <div className="jstock-doc-sig-role">ผู้ส่งสินค้า / ฝ่ายคลัง</div>
+              <div className="jstock-doc-sig-date">วันที่ _____ / _____ / ________</div>
+            </div>
+            <div className="jstock-doc-sig-col">
+              <div className="jstock-doc-sig-line" />
+              <div className="jstock-doc-sig-role">ผู้มีอำนาจลงนาม</div>
+              <div className="jstock-doc-sig-company">
+                ในนาม <span className="jstock-doc-nowrap">{companyInfo.legalName}</span>
+              </div>
+              <div className="jstock-doc-sig-date">วันที่ _____ / _____ / ________</div>
+            </div>
+          </footer>
+        ) : null}
       </div>
 
       {/* แถบปุ่มสั่งพิมพ์ (ถูกซ่อนอัตโนมัติใน @media print) */}
