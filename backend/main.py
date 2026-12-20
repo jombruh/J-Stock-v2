@@ -867,6 +867,89 @@ def pay_sales_order(order_id: str, payload: schemas.SalesOrderPayRequest):
     }
 
 
+@app.post("/api/sales-orders/{order_id}/deliver-backorder")
+def deliver_sales_order_backorder(order_id: str):
+    with db.get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM sales_orders WHERE id = %s FOR UPDATE", (order_id,))
+            order = cur.fetchone()
+            if not order:
+                raise HTTPException(status_code=404, detail=f"ไม่พบออเดอร์ {order_id}")
+
+            shortage_qty = int(order["shortage_qty"])
+            if shortage_qty <= 0:
+                raise HTTPException(status_code=400, detail="ออเดอร์นี้จัดส่งครบแล้ว ไม่มีสินค้าค้างส่ง")
+
+            cur.execute(
+                "SELECT id, name, stock FROM products WHERE id = %s FOR UPDATE",
+                (order["product_id"],),
+            )
+            product = cur.fetchone()
+            if not product:
+                raise HTTPException(status_code=404, detail=f"ไม่พบสินค้า {order['product_id']}")
+
+            available_stock = int(product["stock"])
+            if available_stock <= 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"สินค้า {product['name']} ในคลังคงเหลือ 0 แพ็ค กรุณารับสินค้าเข้าคลังก่อนจัดส่งส่วนที่ค้าง",
+                )
+
+            send_now = min(shortage_qty, available_stock)
+            new_delivered = int(order["delivered_qty"]) + send_now
+            new_shortage = max(0, shortage_qty - send_now)
+            new_status = "ส่งครบแล้ว" if new_shortage == 0 else "ค้างส่งบางส่วน"
+
+            # ตัดสต็อกเฉพาะจำนวนที่ส่งตามเพิ่ม (ไม่คิดเงินซ้ำบนบิลเดิม)
+            cur.execute(
+                "UPDATE products SET stock = stock - %s, exported = exported + %s WHERE id = %s",
+                (send_now, send_now, order["product_id"]),
+            )
+            cur.execute(
+                """
+                UPDATE sales_orders
+                SET delivered_qty = %s, shortage_qty = %s, delivery_status = %s
+                WHERE id = %s
+                """,
+                (new_delivered, new_shortage, new_status, order_id),
+            )
+            cur.execute(
+                """
+                UPDATE delivery_notes
+                SET delivered_qty = %s, shortage_qty = %s, status = %s
+                WHERE order_id = %s
+                """,
+                (new_delivered, new_shortage, new_status, order_id),
+            )
+
+    return {
+        "orderId": order_id,
+        "sentNow": send_now,
+        "deliveredQty": new_delivered,
+        "shortageQty": new_shortage,
+        "deliveryStatus": new_status,
+    }
+
+
+@app.post("/api/sales-orders/{order_id}/confirm-delivery")
+def confirm_sales_order_delivery(order_id: str):
+    with db.get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, delivery_status FROM sales_orders WHERE id = %s FOR UPDATE", (order_id,))
+            order = cur.fetchone()
+            if not order:
+                raise HTTPException(status_code=404, detail=f"ไม่พบออเดอร์ {order_id}")
+            cur.execute(
+                "UPDATE sales_orders SET delivery_status = 'ลูกค้ารับสินค้าแล้ว' WHERE id = %s",
+                (order_id,),
+            )
+            cur.execute(
+                "UPDATE delivery_notes SET status = 'ลูกค้ารับสินค้าแล้ว' WHERE order_id = %s",
+                (order_id,),
+            )
+    return {"orderId": order_id, "deliveryStatus": "ลูกค้ารับสินค้าแล้ว"}
+
+
 @app.delete("/api/sales-orders/{order_id}")
 def delete_sales_order(order_id: str):
     with db.get_conn() as conn:

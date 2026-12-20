@@ -14,6 +14,11 @@ import {
   getLastSupplier,
   rememberSupplier,
 } from '../utils/supplierStore';
+import {
+  loadDeliveryPods,
+  saveDeliveryPod,
+  buildDemoDeliveryPod,
+} from '../utils/deliveryPod';
 
 const isPoReceived = (status) =>
   status === 'รับสินค้าแล้ว' || status === 'ตรวจรับเข้าคลังแล้ว';
@@ -28,6 +33,7 @@ export default function WarehouseReceiving({
   purchaseOrders: sharedPurchaseOrders,
   setPurchaseOrders: setSharedPurchaseOrders,
   orders: sharedOrders,
+  setOrders: setSharedOrders,
   restockRequests = [],
   setRestockRequests,
   embedded = false,
@@ -38,8 +44,8 @@ export default function WarehouseReceiving({
   dbStatus = 'offline',
   onRefreshDb,
 }) {
-  const [localTab, setLocalTab] = useState('delivery');
-  const activeTab = controlledTab ?? localTab;
+  const [localTab, setLocalTab] = useState(controlledTab || 'delivery');
+  const activeTab = onTabChange ? (controlledTab ?? localTab) : localTab;
   const setActiveTab = onTabChange ?? setLocalTab;
 
   const [localProducts, setLocalProducts] = useState(initialProducts);
@@ -56,6 +62,178 @@ export default function WarehouseReceiving({
 
   const [selectedCategory, setSelectedCategory] = useState('ทั้งหมด');
   const [deliveryPreview, setDeliveryPreview] = useState(null);
+
+  // ยืนยันการรับสินค้าจากลูกค้า (Proof of Delivery)
+  const [deliveryPods, setDeliveryPods] = useState(() => loadDeliveryPods());
+  const [confirmingDelivery, setConfirmingDelivery] = useState(null);
+  const [receiverNameInput, setReceiverNameInput] = useState('');
+  const [podNoteInput, setPodNoteInput] = useState('');
+  const [podDraft, setPodDraft] = useState(null);
+  const [submittingPod, setSubmittingPod] = useState(false);
+  const [viewingPod, setViewingPod] = useState(null);
+
+  const getOrdCustomerName = (ord) =>
+    typeof ord.customer === 'string'
+      ? ord.customer
+      : ord.customerName || ord.customer?.name || '-';
+
+  const isOrderDeliveredConfirmed = (ord) =>
+    ord.deliveryStatus === 'ลูกค้ารับสินค้าแล้ว' || Boolean(deliveryPods[ord.id]);
+
+  const pendingConfirmCount = ordersList.filter((o) => !isOrderDeliveredConfirmed(o)).length;
+
+  const openConfirmDeliveryModal = (ord) => {
+    setConfirmingDelivery(ord);
+    setReceiverNameInput('');
+    setPodNoteInput('ตรวจนับสินค้าครบถ้วนตามใบส่งสินค้าเรียบร้อย');
+    setPodDraft(null);
+  };
+
+  const handleUploadPodFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const refCode = `POD-${Date.now().toString().slice(-6)}`;
+      setPodDraft({
+        fileName: file.name,
+        refNo: refCode,
+        isDemo: false,
+        confirmedAt: new Date().toLocaleString('th-TH'),
+        previewUrl: typeof reader.result === 'string' ? reader.result : '',
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAttachDemoPod = () => {
+    if (!confirmingDelivery) return;
+    const custName = getOrdCustomerName(confirmingDelivery);
+    const demo = buildDemoDeliveryPod({
+      deliveryNo: confirmingDelivery.deliveryNo || `DO-${confirmingDelivery.id}`,
+      orderId: confirmingDelivery.id,
+      customerName: custName,
+      productName:
+        confirmingDelivery.productName ||
+        confirmingDelivery.product?.name ||
+        'สินค้าตามใบส่งของ',
+      deliveredQty: confirmingDelivery.canDeliverQty ?? confirmingDelivery.orderQty ?? '-',
+      receiverName: receiverNameInput.trim() || `ผู้แทน ${custName}`,
+    });
+    setPodDraft(demo);
+    if (!receiverNameInput.trim()) {
+      setReceiverNameInput(demo.receiverName);
+    }
+  };
+
+  const handleConfirmCustomerDelivery = async () => {
+    if (!confirmingDelivery || !podDraft) return;
+    const ord = confirmingDelivery;
+    const custName = getOrdCustomerName(ord);
+    const finalReceiver = receiverNameInput.trim() || `ผู้แทน ${custName}`;
+
+    if (dbStatus === 'connected') {
+      try {
+        setSubmittingPod(true);
+        await api.confirmDelivery(ord.id);
+        await onRefreshDb?.();
+      } catch (err) {
+        alert(err.message);
+        setSubmittingPod(false);
+        return;
+      } finally {
+        setSubmittingPod(false);
+      }
+    } else if (setSharedOrders) {
+      setSharedOrders(
+        ordersList.map((item) =>
+          item.id === ord.id ? { ...item, deliveryStatus: 'ลูกค้ารับสินค้าแล้ว' } : item
+        )
+      );
+    }
+
+    const updatedPods = saveDeliveryPod(ord.id, {
+      ...podDraft,
+      deliveryNo: ord.deliveryNo || `DO-${ord.id}`,
+      orderId: ord.id,
+      customerName: custName,
+      receiverName: finalReceiver,
+      note: podNoteInput.trim(),
+    });
+    setDeliveryPods(updatedPods);
+    addLog?.('ยืนยันลูกค้ารับสินค้าแล้ว', `${ord.deliveryNo || ord.id} · ผู้รับ: ${finalReceiver}`);
+    setConfirmingDelivery(null);
+    setPodDraft(null);
+  };
+
+  // จัดส่งสินค้าส่วนที่ค้างส่งเพิ่มบนออเดอร์เดิม (ตัดสต็อกเพิ่มโดยไม่เปิดบิลเก็บเงินซ้ำ)
+  const handleDeliverBackorder = async (ord) => {
+    const shortage = Number(ord.shortageQty ?? ord.backorderQty ?? 0);
+    if (shortage <= 0) return;
+
+    const prodId = ord.productId || ord.product?.id;
+    const prod = products.find((p) => p.id === prodId || p.name === ord.productName);
+    const available = Number(prod?.stock ?? 0);
+    if (available <= 0) {
+      alert('สินค้าในคลังคงเหลือ 0 แพ็ค กรุณารับสินค้าเข้าคลังจาก PO ก่อนจัดส่งส่วนที่ค้าง');
+      return;
+    }
+
+    const sendNow = Math.min(shortage, available);
+    const ok = window.confirm(
+      `ยืนยันจัดส่งสินค้าส่วนที่ค้างสำหรับ ${ord.deliveryNo || ord.id}\n• สินค้า: ${ord.productName || ord.product?.name || '-'}\n• จำนวนที่จะตัดสต็อกส่งตามรอบนี้: ${sendNow} แพ็ค (จากที่ค้าง ${shortage} แพ็ค)\n• ไม่เปิดบิลเก็บเงินใหม่ (อ้างอิงบิลเดิม ${ord.id})\n\nดำเนินการต่อหรือไม่?`
+    );
+    if (!ok) return;
+
+    if (dbStatus === 'connected') {
+      try {
+        const res = await api.deliverBackorder(ord.id);
+        await onRefreshDb?.();
+        addLog?.(
+          'จัดส่งส่วนที่ค้างส่ง',
+          `${ord.deliveryNo || ord.id} (+${res.sentNow} แพ็ค, ค้างเหลือ ${res.shortageQty} แพ็ค)`
+        );
+        alert(
+          `จัดส่งสินค้าส่วนที่ค้างจำนวน ${res.sentNow} แพ็ค เรียบร้อยแล้ว! (ค้างส่งคงเหลือ ${res.shortageQty} แพ็ค)`
+        );
+        return;
+      } catch (err) {
+        alert(err.message);
+        return;
+      }
+    }
+
+    const newDelivered = (Number(ord.canDeliverQty ?? ord.deliveredQty ?? 0) || 0) + sendNow;
+    const newShortage = Math.max(0, shortage - sendNow);
+    const newStatus = newShortage === 0 ? 'ส่งครบแล้ว' : 'ค้างส่งบางส่วน';
+
+    if (prod) {
+      setProducts(
+        products.map((p) =>
+          p.id === prod.id
+            ? { ...p, stock: p.stock - sendNow, exported: p.exported + sendNow }
+            : p
+        )
+      );
+    }
+    if (setSharedOrders) {
+      setSharedOrders(
+        ordersList.map((item) =>
+          item.id === ord.id
+            ? {
+                ...item,
+                canDeliverQty: newDelivered,
+                shortageQty: newShortage,
+                backorderQty: newShortage,
+                deliveryStatus: newStatus,
+              }
+            : item
+        )
+      );
+    }
+    addLog?.('จัดส่งส่วนที่ค้างส่ง', `${ord.deliveryNo || ord.id} (+${sendNow} แพ็ค)`);
+    alert(`จัดส่งสินค้าส่วนที่ค้างจำนวน ${sendNow} แพ็ค เรียบร้อยแล้ว!`);
+  };
 
   // State สำหรับสร้าง PO ใหม่ (จำรายชื่อซัพพลายเออร์ที่เคยใช้ไว้เลือกได้ทันที)
   const [newPoProductId, setNewPoProductId] = useState(products[0]?.id || '');
@@ -237,6 +415,16 @@ export default function WarehouseReceiving({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('confirm')}
+            className={`jstock-tab-btn ${activeTab === 'confirm' ? 'active' : ''}`}
+          >
+            <span>ยืนยันการรับสินค้าจากลูกค้า</span>
+            {pendingConfirmCount > 0 && (
+              <span className="jstock-tab-badge">{pendingConfirmCount}</span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('po')}
             className={`jstock-tab-btn ${activeTab === 'po' ? 'active' : ''}`}
           >
@@ -306,25 +494,36 @@ export default function WarehouseReceiving({
                           </td>
                           <td style={styles.td}>{ord.deliveryStatus}</td>
                           <td style={styles.td}>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDeliveryPreview({
-                                  deliveryNo: ord.deliveryNo || `DO-${ord.id}`,
-                                  orderId: ord.id,
-                                  date: ord.date || new Date().toLocaleDateString('th-TH'),
-                                  customer: custName,
-                                  productName: ord.productName || ord.product?.name || 'สินค้าตามรายการสั่งซื้อ',
-                                  orderQty: ord.orderQty ?? '-',
-                                  deliveredQty: ord.canDeliverQty ?? '-',
-                                  shortageQty: ord.shortageQty ?? ord.backorderQty ?? 0,
-                                  deliveryStatus: ord.deliveryStatus,
-                                })
-                              }
-                              style={styles.primaryBtnSmall}
-                            >
-                              พิมพ์ใบส่งสินค้า
-                            </button>
+                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeliveryPreview({
+                                    deliveryNo: ord.deliveryNo || `DO-${ord.id}`,
+                                    orderId: ord.id,
+                                    date: ord.date || new Date().toLocaleDateString('th-TH'),
+                                    customer: custName,
+                                    productName: ord.productName || ord.product?.name || 'สินค้าตามรายการสั่งซื้อ',
+                                    orderQty: ord.orderQty ?? '-',
+                                    deliveredQty: ord.canDeliverQty ?? '-',
+                                    shortageQty: ord.shortageQty ?? ord.backorderQty ?? 0,
+                                    deliveryStatus: ord.deliveryStatus,
+                                  })
+                                }
+                                style={styles.primaryBtnSmall}
+                              >
+                                พิมพ์ใบส่งสินค้า
+                              </button>
+                              {(ord.shortageQty ?? ord.backorderQty ?? 0) > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeliverBackorder(ord)}
+                                  style={styles.backorderBtn}
+                                >
+                                  ส่งส่วนที่ค้าง (+{ord.shortageQty ?? ord.backorderQty} แพ็ค)
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -397,7 +596,124 @@ export default function WarehouseReceiving({
           </div>
         )}
 
-        {/* แท็บ 2: แฟ้มใบสั่งซื้อที่รอรับเข้าคลัง */}
+        {/* แท็บ 2: ยืนยันการรับสินค้าจากลูกค้า (Proof of Delivery) */}
+        {activeTab === 'confirm' && (
+          <section style={styles.panel}>
+            <div style={styles.panelHeaderRow}>
+              <div>
+                <h3 style={{ ...styles.panelTitle, margin: 0 }}>
+                  ยืนยันการรับสินค้าจากลูกค้า (Proof of Delivery)
+                </h3>
+                <small style={{ color: '#6b6894' }}>
+                  บันทึกการส่งมอบสินค้าและแนบใบส่งสินค้าที่ลูกค้าลงชื่อรับของแล้ว เพื่อปิดงานจัดส่ง
+                </small>
+              </div>
+              <span style={styles.podCountBadge}>
+                รอยืนยัน {pendingConfirmCount} / ทั้งหมด {ordersList.length} รายการ
+              </span>
+            </div>
+
+            {ordersList.length === 0 ? (
+              <p style={{ margin: 0, color: '#6b6894', fontSize: '13.5px' }}>
+                ยังไม่มีรายการจัดส่งในระบบ
+              </p>
+            ) : (
+              <table style={styles.table}>
+                <thead>
+                  <tr>
+                    <th style={styles.th}>ใบส่งของ / ออเดอร์</th>
+                    <th style={styles.th}>ลูกค้า</th>
+                    <th style={styles.th}>รายการสินค้า</th>
+                    <th style={styles.th}>จำนวนจัดส่ง</th>
+                    <th style={styles.th}>สถานะรับสินค้า</th>
+                    <th style={styles.th}>ดำเนินการ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ordersList.map((ord) => {
+                    const custName = getOrdCustomerName(ord);
+                    const confirmed = isOrderDeliveredConfirmed(ord);
+                    const pod = deliveryPods[ord.id];
+                    const hasShortage = (ord.shortageQty ?? ord.backorderQty ?? 0) > 0;
+                    return (
+                      <tr key={ord.id}>
+                        <td style={styles.td}>
+                          <strong>{ord.deliveryNo || `DO-${ord.id}`}</strong>
+                          <div style={{ fontSize: '11.5px', color: '#6b6894' }}>{ord.id}</div>
+                        </td>
+                        <td style={styles.td}>{custName}</td>
+                        <td style={styles.td}>{ord.productName || ord.product?.name || '-'}</td>
+                        <td style={styles.td}>
+                          <strong>{ord.canDeliverQty ?? ord.orderQty ?? '-'} แพ็ค</strong>
+                          {hasShortage && (
+                            <div style={{ fontSize: '11.5px', color: '#dc2626' }}>
+                              ค้างส่ง {ord.shortageQty ?? ord.backorderQty} แพ็ค
+                            </div>
+                          )}
+                        </td>
+                        <td style={styles.td}>
+                          <span
+                            style={{
+                              padding: '3px 9px',
+                              borderRadius: '999px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              backgroundColor: confirmed ? '#dcfce7' : '#fef3c7',
+                              color: confirmed ? '#166534' : '#92400e',
+                            }}
+                          >
+                            {confirmed ? 'ลูกค้ารับสินค้าแล้ว' : 'รอการยืนยันรับสินค้า'}
+                          </span>
+                          {pod && (
+                            <div style={{ fontSize: '11px', color: '#6b6894', marginTop: '3px' }}>
+                              ผู้รับ: {pod.receiverName} · {pod.confirmedAt}
+                            </div>
+                          )}
+                        </td>
+                        <td style={styles.td}>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            {hasShortage && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeliverBackorder(ord)}
+                                style={styles.backorderBtn}
+                              >
+                                ส่งส่วนที่ค้าง (+{ord.shortageQty ?? ord.backorderQty} แพ็ค)
+                              </button>
+                            )}
+                            {!confirmed ? (
+                              <button
+                                type="button"
+                                onClick={() => openConfirmDeliveryModal(ord)}
+                                style={styles.confirmDeliveryBtn}
+                              >
+                                ยืนยันลูกค้ารับสินค้า
+                              </button>
+                            ) : pod ? (
+                              <button
+                                type="button"
+                                onClick={() => setViewingPod(pod)}
+                                style={styles.viewPodBtn}
+                              >
+                                ดูหลักฐานรับของ
+                              </button>
+                            ) : (
+                              <span style={{ color: '#16a34a', fontSize: '12.5px', fontWeight: 600 }}>
+                                ✓ ยืนยันแล้ว
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        )}
+
+        {/* แท็บ 3: แฟ้มใบสั่งซื้อที่รอรับเข้าคลัง */}
         {activeTab === 'po' && (
           <section style={styles.panel}>
             <h3 style={styles.panelTitle}>แฟ้มใบสั่งซื้อ (PO) & นำสินค้าเข้าคลัง</h3>
@@ -626,6 +942,200 @@ export default function WarehouseReceiving({
           </section>
         )}
       </main>
+
+      {/* MODAL: ยืนยันการรับสินค้าจากลูกค้า + แนบหลักฐาน POD */}
+      {confirmingDelivery && (
+        <div
+          className="jstock-no-print"
+          style={styles.modalBackdrop}
+          onClick={() => !submittingPod && setConfirmingDelivery(null)}
+        >
+          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.modalHeader}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '17px', color: '#1e1b4b' }}>
+                  ยืนยันการรับสินค้าจากลูกค้า
+                </h3>
+                <small style={{ color: '#6b6894' }}>
+                  {confirmingDelivery.deliveryNo || `DO-${confirmingDelivery.id}`} · {getOrdCustomerName(confirmingDelivery)}
+                </small>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelivery(null)}
+                style={styles.modalCloseX}
+                aria-label="ปิด"
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={styles.modalSummary}>
+              <div>
+                <strong>{confirmingDelivery.productName || confirmingDelivery.product?.name || '-'}</strong>
+              </div>
+              <div style={{ color: '#15803d', fontWeight: 700 }}>
+                จำนวนส่งมอบ: {confirmingDelivery.canDeliverQty ?? confirmingDelivery.orderQty ?? '-'} แพ็ค
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#1e1b4b' }}>
+                  ชื่อผู้รับสินค้า (ฝั่งลูกค้า)
+                </label>
+                <input
+                  type="text"
+                  placeholder={`เช่น ผู้แทน ${getOrdCustomerName(confirmingDelivery)}`}
+                  value={receiverNameInput}
+                  onChange={(e) => setReceiverNameInput(e.target.value)}
+                  style={styles.input}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#1e1b4b' }}>
+                  หมายเหตุการส่งมอบ
+                </label>
+                <input
+                  type="text"
+                  value={podNoteInput}
+                  onChange={(e) => setPodNoteInput(e.target.value)}
+                  style={styles.input}
+                />
+              </div>
+            </div>
+
+            <div style={styles.podActionRow}>
+              <label style={styles.uploadPodBtn}>
+                <span>อัปโหลดรูปใบส่งของ / รูปส่งมอบ</span>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleUploadPodFile}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleAttachDemoPod}
+                style={styles.demoPodBtn}
+              >
+                + จำลองแนบใบส่งของลงชื่อแล้ว (Demo)
+              </button>
+            </div>
+
+            {podDraft ? (
+              <div style={styles.podPreviewBox}>
+                <div style={styles.podMetaRow}>
+                  <span style={{ color: '#166534', fontWeight: 700 }}>
+                    ✓ แนบหลักฐานแล้ว: {podDraft.fileName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPodDraft(null)}
+                    style={styles.clearPodBtn}
+                  >
+                    ลบไฟล์
+                  </button>
+                </div>
+                {podDraft.previewUrl && podDraft.previewUrl.startsWith('data:image/') ? (
+                  <img
+                    src={podDraft.previewUrl}
+                    alt="ตัวอย่างหลักฐานการรับสินค้า"
+                    style={styles.podImage}
+                  />
+                ) : (
+                  <div style={{ fontSize: '12.5px', color: '#4b4876', padding: '8px 0' }}>
+                    ไฟล์แนบพร้อมบันทึก ({podDraft.fileName})
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={styles.podEmptyBox}>
+                กรุณาอัปโหลดรูปใบส่งสินค้าที่ลูกค้าลงชื่อแล้ว หรือกดปุ่ม{' '}
+                <strong>“+ จำลองแนบใบส่งของลงชื่อแล้ว (Demo)”</strong> ก่อนยืนยัน
+              </div>
+            )}
+
+            <div style={styles.modalFooter}>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelivery(null)}
+                style={styles.cancelModalBtn}
+                disabled={submittingPod}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCustomerDelivery}
+                disabled={!podDraft || submittingPod}
+                style={{
+                  ...styles.confirmModalBtn,
+                  opacity: !podDraft || submittingPod ? 0.5 : 1,
+                  cursor: !podDraft || submittingPod ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {submittingPod ? 'กำลังบันทึก...' : 'ยืนยันลูกค้ารับสินค้าแล้ว'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ดูหลักฐานรับสินค้าย้อนหลัง */}
+      {viewingPod && (
+        <div
+          className="jstock-no-print"
+          style={styles.modalBackdrop}
+          onClick={() => setViewingPod(null)}
+        >
+          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.modalHeader}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', color: '#1e1b4b' }}>
+                  หลักฐานการรับสินค้า ({viewingPod.deliveryNo})
+                </h3>
+                <small style={{ color: '#6b6894' }}>
+                  ผู้รับ: {viewingPod.receiverName} · {viewingPod.confirmedAt}
+                </small>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingPod(null)}
+                style={styles.modalCloseX}
+                aria-label="ปิด"
+              >
+                ×
+              </button>
+            </div>
+            {viewingPod.previewUrl && viewingPod.previewUrl.startsWith('data:image/') ? (
+              <img
+                src={viewingPod.previewUrl}
+                alt="หลักฐานการรับสินค้า"
+                style={{ ...styles.podImage, maxHeight: '380px' }}
+              />
+            ) : (
+              <div style={styles.podEmptyBox}>ไฟล์แนบ: {viewingPod.fileName}</div>
+            )}
+            {viewingPod.note && (
+              <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#4b4876' }}>
+                <strong>หมายเหตุ:</strong> {viewingPod.note}
+              </div>
+            )}
+            <div style={{ marginTop: '12px', textAlign: 'right' }}>
+              <button
+                type="button"
+                onClick={() => setViewingPod(null)}
+                style={styles.confirmModalBtn}
+              >
+                ปิดหน้าต่าง
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -651,4 +1161,24 @@ const styles = {
   primaryBtnSmall: { backgroundColor: '#6d28d9', color: '#fff', border: 'none', padding: '7px 12px', borderRadius: '10px', fontWeight: 'bold', fontSize: '12.5px', cursor: 'pointer' },
   deleteBtn: { backgroundColor: '#ef4444', color: '#fff', border: 'none', padding: '5px 10px', borderRadius: '10px', fontSize: '12px', cursor: 'pointer' },
   paper: { border: '1px solid #ddd6fe', padding: '18px', borderRadius: '6px', backgroundColor: '#fff' },
+  podCountBadge: { backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '5px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: 700 },
+  confirmDeliveryBtn: { backgroundColor: '#1d4ed8', color: '#ffffff', border: 'none', padding: '7px 12px', borderRadius: '10px', fontWeight: 700, fontSize: '12px', cursor: 'pointer' },
+  backorderBtn: { backgroundColor: '#d97706', color: '#ffffff', border: 'none', padding: '7px 11px', borderRadius: '10px', fontWeight: 700, fontSize: '12px', cursor: 'pointer' },
+  viewPodBtn: { backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '6px 10px', borderRadius: '10px', fontWeight: 600, fontSize: '12px', cursor: 'pointer' },
+  modalBackdrop: { position: 'fixed', inset: 0, backgroundColor: 'rgba(30, 27, 75, 0.48)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 120, padding: '16px' },
+  modalCard: { backgroundColor: '#ffffff', borderRadius: '14px', padding: '22px', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 50px rgba(30, 27, 75, 0.25)', border: '1px solid #ddd6fe' },
+  modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '12px' },
+  modalCloseX: { background: '#f5f3ff', border: 'none', color: '#4b4876', width: '30px', height: '30px', borderRadius: '8px', fontSize: '18px', cursor: 'pointer', lineHeight: '28px' },
+  modalSummary: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', marginBottom: '12px' },
+  podActionRow: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' },
+  uploadPodBtn: { flex: 1, textAlign: 'center', backgroundColor: '#ffffff', color: '#1d4ed8', border: '1.5px dashed #3b82f6', borderRadius: '10px', padding: '9px 12px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' },
+  demoPodBtn: { flex: 1, backgroundColor: '#ecfdf5', color: '#065f46', border: '1px solid #6ee7b7', borderRadius: '10px', padding: '9px 12px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' },
+  podPreviewBox: { backgroundColor: '#f8fafc', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '12px', marginBottom: '14px' },
+  podMetaRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', marginBottom: '8px', gap: '8px' },
+  clearPodBtn: { background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' },
+  podImage: { display: 'block', width: '100%', maxHeight: '260px', objectFit: 'contain', borderRadius: '8px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' },
+  podEmptyBox: { border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '18px 14px', textAlign: 'center', fontSize: '12.5px', color: '#64748b', lineHeight: '1.6', marginBottom: '14px', backgroundColor: '#faf8ff' },
+  modalFooter: { display: 'flex', justifyContent: 'flex-end', gap: '8px' },
+  cancelModalBtn: { backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '10px', padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' },
+  confirmModalBtn: { backgroundColor: '#1d4ed8', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '9px 16px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' },
 };

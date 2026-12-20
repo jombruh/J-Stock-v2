@@ -57,6 +57,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(amount !== undefined ? { amount } : {}),
     }),
+  confirmDelivery: (orderId) =>
+    request(`/sales-orders/${orderId}/confirm-delivery`, { method: 'POST' }),
+  deliverBackorder: (orderId) =>
+    request(`/sales-orders/${orderId}/deliver-backorder`, { method: 'POST' }),
   deleteSalesOrder: (orderId) =>
     request(`/sales-orders/${orderId}`, { method: 'DELETE' }),
 

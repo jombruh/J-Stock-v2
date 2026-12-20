@@ -370,6 +370,7 @@ export default function RoleWorkspace({
       sidebar: [
         { id: 'hub', icon: 'gear', label: 'ศูนย์รวมงานคลัง', group: 'ภาพรวม' },
         { id: 'warehouse', icon: 'warehouse', label: 'ใบส่งสินค้า & รับ PO', group: 'งานคลัง' },
+        { id: 'warehouse:confirm', icon: 'order', label: 'ยืนยันลูกค้ารับสินค้า', group: 'งานคลัง' },
         { id: 'warehouse:requests', icon: 'po', label: 'คำขอเติมของจากฝ่ายขาย', group: 'งานคลัง' },
         { id: 'warehouse:stock', icon: 'product', label: 'สต็อก & หมวดหมู่', group: 'งานคลัง' },
       ],
@@ -383,6 +384,20 @@ export default function RoleWorkspace({
             'ออกและพิมพ์ใบส่งสินค้าเป็น PDF',
             'นำสินค้าตามใบสั่งซื้อ (PO) เข้าคลัง',
             'อัปเดตยอดสต็อกคงเหลือทันที',
+          ],
+        },
+        {
+          id: 'warehouse:confirm',
+          icon: 'order',
+          title: 'ยืนยันการรับสินค้าจากลูกค้า',
+          badge:
+            orders.filter((o) => o.deliveryStatus !== 'ลูกค้ารับสินค้าแล้ว').length > 0
+              ? `รอยืนยัน ${orders.filter((o) => o.deliveryStatus !== 'ลูกค้ารับสินค้าแล้ว').length}`
+              : null,
+          bullets: [
+            'บันทึกชื่อผู้รับสินค้าและวันเวลาส่งมอบ',
+            'แนบหลักฐานใบส่งของที่ลงชื่อแล้ว (หรือใช้ปุ่ม Demo)',
+            'อัปเดตสถานะเป็นลูกค้ารับสินค้าแล้วทันที',
           ],
         },
         {
@@ -768,8 +783,9 @@ export default function RoleWorkspace({
           )}
 
           {/* VIEW: WAREHOUSE */}
-          {activeView === 'warehouse' && (
+          {(activeView === 'warehouse' || activeView === 'warehouse:confirm') && (
             <WarehouseReceiving
+              key={activeView}
               user={user}
               onLogout={onLogout}
               products={products}
@@ -779,11 +795,13 @@ export default function RoleWorkspace({
               purchaseOrders={purchaseOrders}
               setPurchaseOrders={setPurchaseOrders}
               orders={orders}
+              setOrders={setOrders}
               restockRequests={restockRequests}
               setRestockRequests={setRestockRequests}
               embedded={true}
               canManageAll={isAdmin}
               addLog={addLog}
+              activeTab={activeView === 'warehouse:confirm' ? 'confirm' : undefined}
               dbStatus={dbStatus}
               onRefreshDb={refreshFromDb}
             />
