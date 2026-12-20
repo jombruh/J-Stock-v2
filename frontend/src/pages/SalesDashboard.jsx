@@ -141,7 +141,7 @@ export default function SalesDashboard({
       : `ส่งได้ตอนนี้ ${canDeliverQty} แพ็ค (ของขาด ${shortageQty} แพ็ค ต้องสั่งเพิ่ม)`;
 
     const confirmed = window.confirm(
-      `ยืนยันการออก "${docType}" (ครั้งที่ 1/${totalTerms})\n• การจัดส่ง: ${deliverySummaryMsg}\n• ยอดชำระครั้งนี้: ฿${effectiveFirstPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}\n\nต้องการดำเนินการต่อหรือไม่?`
+      `ยืนยันการออก "${docType}" (${totalTerms === 1 ? 'ชำระครั้งเดียว' : `แบ่งชำระ ${totalTerms} งวด`})\n• การจัดส่ง: ${deliverySummaryMsg}\n• ยอดเรียกเก็บทั้งบิล: ฿${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}\n${docType === 'ใบเสนอราคา' ? '' : '• สถานะการชำระ: รอยืนยันรับชำระ (ยังไม่ปิดยอดจนกว่าฝ่ายบัญชีจะยืนยัน)'}\n\nต้องการดำเนินการต่อหรือไม่?`
     );
     if (!confirmed) return;
 
@@ -174,9 +174,9 @@ export default function SalesDashboard({
             termNumber: 1,
             totalTerms,
             amountThisBill: effectiveFirstPay,
-            paidSoFar: effectiveFirstPay,
-            remainingBalance,
-            remainingTerms,
+            paidSoFar: 0,
+            remainingBalance: grandTotal,
+            remainingTerms: totalTerms,
           });
           return;
         }
@@ -189,7 +189,7 @@ export default function SalesDashboard({
           firstPayAmount: effectiveFirstPay,
         });
         await onRefreshDb?.();
-        addLog?.('ออกบิลขาย & ใบส่งของ', `${soRes.orderId} / ${soRes.deliveryNo} - ${customer.name}`);
+        addLog?.('ออกใบวางบิล (รอรับชำระ)', `${soRes.orderId} / ${soRes.deliveryNo} - ${customer.name}`);
         setDocPreview({
           docType,
           billId: soRes.orderId,
@@ -205,9 +205,9 @@ export default function SalesDashboard({
           termNumber: 1,
           totalTerms,
           amountThisBill: effectiveFirstPay,
-          paidSoFar: effectiveFirstPay,
-          remainingBalance: Math.max(0, soRes.grandTotal - effectiveFirstPay),
-          remainingTerms,
+          paidSoFar: 0,
+          remainingBalance: soRes.grandTotal,
+          remainingTerms: totalTerms,
         });
         return;
       } catch (err) {
@@ -218,7 +218,7 @@ export default function SalesDashboard({
 
     const newBillId = `SO-${String(salesRecords.length + 101).padStart(4, '0')}`;
 
-    // ตัดสต็อกตามจำนวนที่ส่งได้จริง และส่งข้อมูลเข้าคิวฝ่ายบัญชี
+    // ตัดสต็อกตามจำนวนที่ส่งได้จริง และส่งบิลเข้าคิวรอรับชำระของฝ่ายบัญชี (paidInstallments = 0)
     if (docType !== 'ใบเสนอราคา') {
       setProducts(
         products.map((p) =>
@@ -233,13 +233,24 @@ export default function SalesDashboard({
       );
 
       if (sharedOrders && setSharedOrders) {
+        const roundedGrand = Math.round(grandTotal * 100) / 100;
         const newAccountOrder = {
           id: newBillId,
+          date: new Date().toISOString().slice(0, 10),
+          deliveryNo: `DO-${newBillId}`,
           customer: customer.name,
           vatType: customer.vatType,
-          totalAmount: Math.round(grandTotal * 100) / 100,
+          productId: product.id,
+          productName: product.name,
+          orderQty,
+          canDeliverQty,
+          shortageQty,
+          totalAmount: roundedGrand,
+          grandTotal: roundedGrand,
+          paidSoFar: 0,
+          remainingBalance: roundedGrand,
           installments: totalTerms,
-          paidInstallments: paymentPlan === 'full' ? 1 : 1,
+          paidInstallments: 0,
           deliveryStatus: shortageQty > 0 ? 'ค้างส่งบางส่วน' : 'ส่งครบแล้ว',
           backorderQty: shortageQty,
         };
@@ -260,14 +271,14 @@ export default function SalesDashboard({
       grandTotal,
       paymentPlan,
       totalTerms,
-      currentTerm: 1,
-      paidSoFar: effectiveFirstPay,
-      remainingBalance,
-      remainingTerms,
+      currentTerm: 0,
+      paidSoFar: 0,
+      remainingBalance: grandTotal,
+      remainingTerms: totalTerms,
     };
 
     setSalesRecords([newRecord, ...salesRecords]);
-    addLog?.(`ออกเอกสาร${docType}`, `${newBillId} - ${customer.name} (฿${grandTotal.toFixed(2)})`);
+    addLog?.(`ออกเอกสาร${docType} (รอรับชำระ)`, `${newBillId} - ${customer.name} (฿${grandTotal.toFixed(2)})`);
 
     setDocPreview({
       docType,
@@ -284,9 +295,9 @@ export default function SalesDashboard({
       termNumber: 1,
       totalTerms,
       amountThisBill: effectiveFirstPay,
-      paidSoFar: effectiveFirstPay,
-      remainingBalance,
-      remainingTerms,
+      paidSoFar: 0,
+      remainingBalance: grandTotal,
+      remainingTerms: totalTerms,
     });
   };
 
@@ -367,7 +378,12 @@ export default function SalesDashboard({
       setSharedOrders(
         sharedOrders.map((o) =>
           o.id === record.id
-            ? { ...o, paidInstallments: Math.min(o.installments, nextTerm) }
+            ? {
+                ...o,
+                paidInstallments: Math.min(o.installments, nextTerm),
+                paidSoFar: newPaidSoFar,
+                remainingBalance: newRemainingBalance,
+              }
             : o
         )
       );
@@ -602,12 +618,12 @@ export default function SalesDashboard({
               </div>
               <div style={{ marginTop: '4px', paddingTop: '4px', borderTop: '1px dashed #ddd6fe' }}>
                 {paymentPlan === 'full' ? (
-                  <span style={{ color: '#15803d', fontWeight: 'bold' }}>
-                    ✓ จ่ายครั้งเดียวปิดยอด (฿{grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}) | เหลือ 0 ครั้ง
+                  <span style={{ color: '#b45309', fontWeight: 'bold' }}>
+                    • แผนการชำระ: ชำระครั้งเดียว (฿{grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}) — สถานะเริ่มต้น: รอยืนยันรับชำระ
                   </span>
                 ) : (
-                  <span>
-                    ✓ ชำระครั้งแรก <strong>฿{effectiveFirstPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong> | คงเหลือ <strong>฿{remainingBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong> (เหลืออีก <strong>{remainingTerms} ครั้ง</strong>)
+                  <span style={{ color: '#b45309' }}>
+                    • แผนแบ่งจ่าย {totalTerms} งวด (เรียกเก็บงวดแรก <strong>฿{effectiveFirstPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>) — <strong>รอยืนยันรับชำระจากฝ่ายบัญชี</strong>
                   </span>
                 )}
               </div>
@@ -650,11 +666,11 @@ export default function SalesDashboard({
                   : 'ไม่มี VAT';
               const statusText = isQt
                 ? 'รอลูกค้ายืนยัน'
-                : docPreview.shortageQty > 0
-                ? 'ค้างส่งบางส่วน'
+                : Number(docPreview.paidSoFar || 0) === 0
+                ? 'รอรับชำระเงิน'
                 : docPreview.remainingBalance === 0
                 ? 'ชำระครบแล้ว'
-                : 'รอชำระงวดถัดไป';
+                : 'ค้างชำระบางส่วน';
 
               return (
                 <DocumentTemplate
@@ -714,9 +730,15 @@ export default function SalesDashboard({
                   }}
                   paymentSummary={[
                     {
-                      label: `ยอดชำระงวดนี้ (ครั้งที่ ${docPreview.termNumber}/${docPreview.totalTerms}):`,
-                      value: `฿${Number(docPreview.amountThisBill || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-                      color: '#15803d',
+                      label:
+                        Number(docPreview.paidSoFar || 0) === 0
+                          ? `ยอดเรียกเก็บตามใบวางบิล (งวดที่ ${docPreview.termNumber}/${docPreview.totalTerms}):`
+                          : `ยอดชำระแล้ว (${docPreview.termNumber}/${docPreview.totalTerms} งวด):`,
+                      value:
+                        Number(docPreview.paidSoFar || 0) === 0
+                          ? `฿${Number(docPreview.amountThisBill || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} (รอยืนยันรับชำระ)`
+                          : `฿${Number(docPreview.paidSoFar || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+                      color: Number(docPreview.paidSoFar || 0) === 0 ? '#b45309' : '#15803d',
                     },
                     {
                       label: 'ยอดคงเหลือค้างชำระ:',
@@ -825,9 +847,11 @@ export default function SalesDashboard({
                     </td>
                     <td style={styles.td}>
                       {rec.remainingTerms === 0 ? (
-                        <span style={styles.badgeDone}>ปิดยอดครบแล้ว</span>
+                        <span style={styles.badgeDone}>ชำระครบเรียบร้อย</span>
+                      ) : Number(rec.paidSoFar || 0) === 0 ? (
+                        <span style={styles.badgePending}>รอรับชำระ ({rec.remainingTerms} งวด)</span>
                       ) : (
-                        <span style={styles.badgePending}>เหลืออีก {rec.remainingTerms} ครั้ง</span>
+                        <span style={styles.badgePending}>ค้างชำระ (เหลือ {rec.remainingTerms} งวด)</span>
                       )}
                     </td>
                     <td style={styles.td}>
@@ -836,7 +860,10 @@ export default function SalesDashboard({
                           type="button"
                           onClick={() => {
                             setDocPreview({
-                              docType: `ใบวางบิล (ครั้งที่ ${rec.currentTerm}/${rec.totalTerms})`,
+                              docType:
+                                Number(rec.paidSoFar || 0) === 0
+                                  ? `ใบวางบิล (รอรับชำระ 0/${rec.totalTerms})`
+                                  : `ใบวางบิล (ชำระแล้ว ${rec.currentTerm}/${rec.totalTerms})`,
                               billId: rec.id,
                               date: rec.date || new Date().toLocaleDateString('th-TH'),
                               customer: rec.customer,
@@ -847,9 +874,10 @@ export default function SalesDashboard({
                               vatAmount: rec.vatAmount || 0,
                               grandTotal: rec.grandTotal,
                               paymentPlan: rec.paymentPlan,
-                              termNumber: rec.currentTerm,
+                              termNumber: Math.max(1, rec.currentTerm),
                               totalTerms: rec.totalTerms,
-                              amountThisBill: rec.paidSoFar,
+                              amountThisBill:
+                                Number(rec.paidSoFar || 0) === 0 ? rec.grandTotal : rec.paidSoFar,
                               paidSoFar: rec.paidSoFar,
                               remainingBalance: rec.remainingBalance,
                               remainingTerms: rec.remainingTerms,
@@ -865,7 +893,7 @@ export default function SalesDashboard({
                             onClick={() => handleIssueNextBill(rec)}
                             style={styles.nextBillBtn}
                           >
-                            ออกใบวางบิลครั้งที่ {rec.currentTerm + 1}/{rec.totalTerms}
+                            ยืนยันรับชำระงวดที่ {rec.currentTerm + 1}/{rec.totalTerms}
                           </button>
                         ) : (
                           <span style={{ color: '#16a34a', fontSize: '13px' }}>✓ เรียบร้อย</span>

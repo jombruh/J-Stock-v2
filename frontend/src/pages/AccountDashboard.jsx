@@ -69,12 +69,27 @@ export default function AccountDashboard({
       }
     }
 
-    const updatedOrders = orders.map((o) =>
-      o.id === order.id ? { ...o, paidInstallments: o.paidInstallments + 1 } : o
-    );
-    setOrders(updatedOrders);
+    const installmentAmount =
+      order.paidInstallments + 1 >= order.installments
+        ? Number(order.remainingBalance ?? order.totalAmount / order.installments)
+        : Math.round((order.totalAmount / order.installments) * 100) / 100;
 
-    const installmentAmount = order.totalAmount / order.installments;
+    const updatedOrders = orders.map((o) => {
+      if (o.id !== order.id) return o;
+      const nextPaidInstallments = o.paidInstallments + 1;
+      const nextPaidSoFar = Math.min(
+        Number(o.totalAmount) || 0,
+        (Number(o.paidSoFar) || 0) + installmentAmount
+      );
+      const nextRemaining = Math.max(0, (Number(o.totalAmount) || 0) - nextPaidSoFar);
+      return {
+        ...o,
+        paidInstallments: nextPaidInstallments,
+        paidSoFar: nextPaidSoFar,
+        remainingBalance: nextRemaining,
+      };
+    });
+    setOrders(updatedOrders);
     const receiptNo = `RC-${String(receiptSeq + 3000).padStart(4, '0')}`;
     setReceiptSeq(receiptSeq + 1);
 
@@ -258,11 +273,23 @@ export default function AccountDashboard({
                               padding: '3px 8px',
                               borderRadius: '999px',
                               fontSize: '12px',
-                              backgroundColor: isCompleted ? '#dcfce7' : '#fee2e2',
-                              color: isCompleted ? '#166534' : '#991b1b',
+                              backgroundColor: isCompleted
+                                ? '#dcfce7'
+                                : order.paidInstallments === 0
+                                ? '#fef3c7'
+                                : '#fee2e2',
+                              color: isCompleted
+                                ? '#166534'
+                                : order.paidInstallments === 0
+                                ? '#92400e'
+                                : '#991b1b',
                             }}
                           >
-                            ชำระแล้ว {order.paidInstallments}/{order.installments} งวด
+                            {isCompleted
+                              ? `ชำระครบแล้ว (${order.paidInstallments}/${order.installments} งวด)`
+                              : order.paidInstallments === 0
+                              ? `รอรับชำระ (0/${order.installments} งวด)`
+                              : `ค้างชำระ (${order.paidInstallments}/${order.installments} งวด)`}
                           </span>
                         </td>
                         <td style={styles.td}>
@@ -293,7 +320,7 @@ export default function AccountDashboard({
                                 onClick={() => handleRecordPayment(order)}
                                 style={styles.payBtn}
                               >
-                                รับชำระ & ออกใบเสร็จ
+                                ยืนยันรับชำระ & ออกใบเสร็จ
                               </button>
                             ) : (
                               <button

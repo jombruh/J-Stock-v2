@@ -918,13 +918,21 @@ export default function SystemAdminPanel({
                     <td style={styles.td}>{typeof o.customer === 'string' ? o.customer : (o.customerName || o.customer?.name || '-')}</td>
                     <td style={styles.td}>{o.vatType}</td>
                     <td style={styles.td}>฿{o.totalAmount.toLocaleString()}</td>
-                    <td style={styles.td}>{o.paidInstallments}/{o.installments} งวด</td>
+                    <td style={styles.td}>
+                      <span style={isDone ? styles.badgeDone : styles.badgePending}>
+                        {isDone
+                          ? `ชำระครบ (${o.paidInstallments}/${o.installments})`
+                          : o.paidInstallments === 0
+                          ? `รอรับชำระ (0/${o.installments})`
+                          : `ค้างชำระ (${o.paidInstallments}/${o.installments})`}
+                      </span>
+                    </td>
                     <td style={styles.td}>{o.deliveryStatus}</td>
                     <td style={styles.td}>
                       <div style={{ display: 'flex', gap: '6px' }}>
                         {!isDone && (
                           <button type="button" onClick={() => markOrderPaidFull(o)} style={styles.saveBtn}>
-                            ปิดยอดชำระครบ
+                            ยืนยันรับชำระครบ
                           </button>
                         )}
                         <button type="button" onClick={() => deleteOrder(o)} style={styles.deleteBtn}>

@@ -256,7 +256,7 @@ def bootstrap():
                         "installments": total_terms,
                         "totalTerms": total_terms,
                         "paidInstallments": paid_installments,
-                        "currentTerm": max(1, paid_installments),
+                        "currentTerm": paid_installments,
                         "paidSoFar": paid_so_far,
                         "remainingBalance": remaining_balance,
                         "remainingTerms": remaining_terms,
@@ -701,16 +701,10 @@ def create_sales_order(payload: schemas.SalesOrderCreate):
             vat_amount, grand_total = _calculate_vat_totals(subtotal, customer["vat_type"])
 
             total_terms = 1 if payload.paymentPlan == "full" else (2 if payload.paymentPlan == "split2" else 3)
-            if payload.paymentPlan == "full":
-                first_pay = grand_total
-            else:
-                raw_first = payload.firstPayAmount if payload.firstPayAmount is not None else 0.0
-                first_pay = round(min(max(0.0, raw_first), grand_total), 2)
-                if first_pay <= 0:
-                    raise HTTPException(status_code=400, detail="กรุณาระบุยอดชำระครั้งที่ 1 มากกว่า 0 บาท")
-
-            paid_installments = 1 if first_pay > 0 else 0
-            remaining_balance = round(max(0.0, grand_total - first_pay), 2)
+            # ออกใบวางบิลใหม่ยังไม่ถือว่าชำระเงิน — ต้องรอฝ่ายบัญชี/แอดมินยืนยันรับชำระก่อนจึงจะออกใบเสร็จ (RC)
+            paid_installments = 0
+            paid_so_far = 0.0
+            remaining_balance = grand_total
             delivery_status = "ค้างส่งบางส่วน" if shortage_qty > 0 else "ส่งครบแล้ว"
 
             order_id = _next_prefixed_id(cur, "sales_orders", "id", f"INV-{yymm}-", width=4)
@@ -754,7 +748,7 @@ def create_sales_order(payload: schemas.SalesOrderCreate):
                     payload.paymentPlan,
                     total_terms,
                     paid_installments,
-                    first_pay,
+                    paid_so_far,
                     remaining_balance,
                     delivery_status,
                 ),
@@ -781,15 +775,6 @@ def create_sales_order(payload: schemas.SalesOrderCreate):
             )
 
             receipt_no = None
-            if first_pay > 0:
-                receipt_no = _next_prefixed_id(cur, "receipts", "receipt_no", "RC-", width=4)
-                cur.execute(
-                    """
-                    INSERT INTO receipts (receipt_no, order_id, term_number, amount, paid_date)
-                    VALUES (%s, %s, 1, %s, %s)
-                    """,
-                    (receipt_no, order_id, first_pay, today),
-                )
 
     return {
         "orderId": order_id,
@@ -802,7 +787,9 @@ def create_sales_order(payload: schemas.SalesOrderCreate):
         "subtotal": subtotal,
         "vatAmount": vat_amount,
         "grandTotal": grand_total,
-        "paidSoFar": first_pay,
+        "paidInstallments": paid_installments,
+        "totalTerms": total_terms,
+        "paidSoFar": paid_so_far,
         "remainingBalance": remaining_balance,
         "deliveryStatus": delivery_status,
     }
